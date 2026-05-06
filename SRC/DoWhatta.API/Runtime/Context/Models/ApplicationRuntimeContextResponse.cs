@@ -1,0 +1,11 @@
+using System.Text.Json;
+
+namespace DoWhatta.API.Runtime.Context.Models
+{
+    public class ApplicationRuntimeContextResponse
+    {
+        public int ProductId { get; set; }
+        public int Version { get; set; }
+        public JsonElement Payload { get; set; }
+    }
+}

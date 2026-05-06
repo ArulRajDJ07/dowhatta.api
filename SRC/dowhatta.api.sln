@@ -1,0 +1,69 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 18
+VisualStudioVersion = 18.1.11304.174
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "DoWhatta.API", "dowhatta.api\DoWhatta.API.csproj", "{E2FB07FE-B202-BAB3-44A8-4985964C62B4}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Platform", "Platform", "{02EA681E-C7D8-13C7-8484-4AC65E1B71E8}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "DoWhatta.Platform", "DoWhatta.Platfrom\DoWhatta.Platform.csproj", "{A7DB2708-DB37-643A-5992-BE2F5B2EDB1A}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "DoWhatta.Platform.Entities", "DoWhatta.Platform.Entities\DoWhatta.Platform.Entities.csproj", "{47D1EEA2-EE71-45A0-9682-D64A207A3FD3}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "DoWhatta.Platform.DTO", "DoWhatta.Platform.DTO\DoWhatta.Platform.DTO.csproj", "{ED4232E3-EE58-05D4-BCFA-B415046C819A}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "DoWhatta.ModelCompiler", "DoWhatta.ModelCompiler\DoWhatta.ModelCompiler.csproj", "{40134A4F-F5C9-4429-A2AB-33AA944A864A}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DoWhatta.API.Platform", "DoWhatta.API.Platform\DoWhatta.API.Platform.csproj", "{F18543D1-8807-9ABA-F190-CE1D6FBF15FF}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DoWhatta.API.Product", "DoWhatta.API.Product\DoWhatta.API.Product.csproj", "{CBB75E0E-7D31-6C02-2A03-C4988F61D708}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{E2FB07FE-B202-BAB3-44A8-4985964C62B4}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E2FB07FE-B202-BAB3-44A8-4985964C62B4}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E2FB07FE-B202-BAB3-44A8-4985964C62B4}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E2FB07FE-B202-BAB3-44A8-4985964C62B4}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A7DB2708-DB37-643A-5992-BE2F5B2EDB1A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A7DB2708-DB37-643A-5992-BE2F5B2EDB1A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A7DB2708-DB37-643A-5992-BE2F5B2EDB1A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A7DB2708-DB37-643A-5992-BE2F5B2EDB1A}.Release|Any CPU.Build.0 = Release|Any CPU
+		{47D1EEA2-EE71-45A0-9682-D64A207A3FD3}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{47D1EEA2-EE71-45A0-9682-D64A207A3FD3}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{47D1EEA2-EE71-45A0-9682-D64A207A3FD3}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{47D1EEA2-EE71-45A0-9682-D64A207A3FD3}.Release|Any CPU.Build.0 = Release|Any CPU
+		{ED4232E3-EE58-05D4-BCFA-B415046C819A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{ED4232E3-EE58-05D4-BCFA-B415046C819A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{ED4232E3-EE58-05D4-BCFA-B415046C819A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{ED4232E3-EE58-05D4-BCFA-B415046C819A}.Release|Any CPU.Build.0 = Release|Any CPU
+		{40134A4F-F5C9-4429-A2AB-33AA944A864A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{40134A4F-F5C9-4429-A2AB-33AA944A864A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{40134A4F-F5C9-4429-A2AB-33AA944A864A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{40134A4F-F5C9-4429-A2AB-33AA944A864A}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F18543D1-8807-9ABA-F190-CE1D6FBF15FF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F18543D1-8807-9ABA-F190-CE1D6FBF15FF}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F18543D1-8807-9ABA-F190-CE1D6FBF15FF}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F18543D1-8807-9ABA-F190-CE1D6FBF15FF}.Release|Any CPU.Build.0 = Release|Any CPU
+		{CBB75E0E-7D31-6C02-2A03-C4988F61D708}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{CBB75E0E-7D31-6C02-2A03-C4988F61D708}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{CBB75E0E-7D31-6C02-2A03-C4988F61D708}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{CBB75E0E-7D31-6C02-2A03-C4988F61D708}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{A7DB2708-DB37-643A-5992-BE2F5B2EDB1A} = {02EA681E-C7D8-13C7-8484-4AC65E1B71E8}
+		{47D1EEA2-EE71-45A0-9682-D64A207A3FD3} = {02EA681E-C7D8-13C7-8484-4AC65E1B71E8}
+		{ED4232E3-EE58-05D4-BCFA-B415046C819A} = {02EA681E-C7D8-13C7-8484-4AC65E1B71E8}
+		{40134A4F-F5C9-4429-A2AB-33AA944A864A} = {02EA681E-C7D8-13C7-8484-4AC65E1B71E8}
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {69C24F3D-10CA-4E91-94B9-B34F6D20991A}
+	EndGlobalSection
+EndGlobal

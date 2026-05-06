@@ -1,0 +1,36 @@
+# ============================================================
+# DoWhatta – EF Core Migration Commands (CMD SAFE)
+# Supports: SqlServer + Sqlite
+# DbContexts: Platform + Product
+# Run from SOLUTION ROOT
+# ============================================================
+
+# -------------------------
+# SQL SERVER – Platform DB
+# -------------------------
+
+dotnet ef migrations add dowhattaplatform --context DoWhattaDBContext --output-dir Migrations\SqlServer\Platform
+
+
+ dotnet ef database update --context DoWhattaDBContext
+# -------------------------
+# SQL SERVER – Product DB
+# -------------------------
+dotnet ef migrations add DowhattaAuto_Product_SqlServer --context DoWhattaProductDBContext  --output-dir Migrations\SqlServer\Product
+
+ dotnet ef database update --context DoWhattaProductDBContext
+# -------------------------
+# SQLITE – Platform DB
+# -------------------------
+dotnet ef migrations add Auto_Platform_Sqlite --context DoWhattaDBContext  --output-dir Migrations\Sqlite\Platform
+
+ dotnet ef database update --context DoWhattaDBContext
+# -------------------------
+# SQLITE – Product DB
+# -------------------------
+dotnet ef migrations add Auto_Product_Sqlite --context DoWhattaProductDBContext  --output-dir Migrations\Sqlite\Product
+
+dotnet ef database update --context DoWhattaProductDBContext
+
+Server=tcp:dowhatta.database.windows.net,1433;Initial Catalog=PlatformDB;Encrypt=True;TrustServerCertificate=False;Connection Timeout=30;Authentication="Active Directory Default";
+Welcome@123
