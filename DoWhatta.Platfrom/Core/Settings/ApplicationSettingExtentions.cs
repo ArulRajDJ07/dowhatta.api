@@ -26,7 +26,7 @@ namespace DoWhatta.Platform.Core.Settings
                 string keyVaultEndpoint = builtConfig["AzureKeyVaultEndPoints"];
                 if (!string.IsNullOrWhiteSpace(keyVaultEndpoint))
                 {
-                    var secretClient = new SecretClient(new Uri(keyVaultEndpoint), new DefaultAzureCredential());
+                    var secretClient = new SecretClient(new Uri(keyVaultEndpoint), new Azure.Identity.DefaultAzureCredential());
                     config.AddAzureKeyVault(secretClient, new KeyVaultSecretManager());
                 }
 

@@ -61,10 +61,7 @@ namespace DoWhatta.API
             #endregion
 
             // Product (Konnet) specific implementation
-            builder.Services.AddAutoMapper(typeof(FieldPartnerMapper));
-            builder.Services.AddAutoMapper(typeof(ApartmentsMapper));
-            builder.Services.AddAutoMapper(typeof(EventMapper));
-            builder.Services.AddAutoMapper(typeof(AmenitiesMapper));
+            builder.Services.AddAutoMapper(cfg => { }, typeof(FieldPartnerMapper).Assembly);
 
            
 

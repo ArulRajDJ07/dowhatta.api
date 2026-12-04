@@ -21,7 +21,8 @@ namespace DoWhatta.Platform.Core.Common
 
         public UserIdentity? GetUserIdentity()
         {
-            if (!contextAccessor.HttpContext?.Request.Headers.TryGetValue("Authorization", out var tokenStringValues) ?? true)
+            var headers = contextAccessor.HttpContext?.Request.Headers;
+            if (headers is null || !headers.TryGetValue("Authorization", out var tokenStringValues))
                 return null;
 
             if (!AuthenticationHeaderValue.TryParse(tokenStringValues, out var authHeader) || string.IsNullOrWhiteSpace(authHeader.Parameter))
