@@ -108,7 +108,13 @@ namespace DoWhatta.Platform.Core.Runtime.Services
                 SnapshotVersion = snapshot.Version,
                 RoutingPolicy = snapshot.RoutingPolicy,
                 OrganizationContext = new OrganizationContextDto { OrganizationId = orgId },
-                ProductContext = new ProductContextDto { ProductId = resolvedProductId },
+                ProductContext = new ProductContextDto
+                {
+                    ProductId = resolvedProductId,
+                    Name = snapshot.ProductName,
+                    Code = snapshot.ProductCode,
+                    ShortCode = snapshot.ProductShortCode
+                },
                 UserContext = new UserContextDto
                 {
                     UserId = userId,

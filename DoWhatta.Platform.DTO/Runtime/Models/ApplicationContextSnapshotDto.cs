@@ -10,6 +10,9 @@ namespace DoWhatta.Platform.DTO.Runtime.Models
 
         [JsonPropertyName("organizationId")] public long OrganizationId { get; set; }
         [JsonPropertyName("productId")] public long ProductId { get; set; }
+        [JsonPropertyName("productName")] public string? ProductName { get; set; }
+        [JsonPropertyName("productCode")] public string? ProductCode { get; set; }
+        [JsonPropertyName("productShortCode")] public string? ProductShortCode { get; set; }
 
         [JsonPropertyName("isActive")] public bool IsActive { get; set; }
         [JsonPropertyName("isImmutable")] public bool IsImmutable { get; set; } = true;

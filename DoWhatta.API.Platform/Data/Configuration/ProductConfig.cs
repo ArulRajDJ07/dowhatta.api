@@ -18,6 +18,7 @@ namespace DoWhatta.API.Data.Configuration
                   .HasConversion<int>()
                   .IsRequired();
             builder.Property(x => x.Code).HasMaxLength(LengthConstants.StandardTextLength);
+            builder.Property(x => x.ShortCode).HasMaxLength(10);
             builder.Property(x => x.WorkflowJson);
             builder.Property(x => x.Version).HasMaxLength(LengthConstants.StandardTextLength); 
             builder.Property(x => x.status);

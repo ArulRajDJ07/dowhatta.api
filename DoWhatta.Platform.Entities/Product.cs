@@ -7,6 +7,8 @@
         public string Name { get; set; } = default!;
         public ProductType ProductType { get; set; }
         public string Code { get;set; } = default!;
+        /// <summary>Short product code (max 10), e.g. "KNT". Optional; carried into the published snapshot and the runtime context.</summary>
+        public string? ShortCode { get; set; }
         public string Version { get; set; } = default!;
         public string? WorkflowJson { get; set; }
         public bool status { get;set; }
