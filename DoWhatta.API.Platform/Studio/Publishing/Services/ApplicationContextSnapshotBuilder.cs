@@ -45,7 +45,15 @@ namespace DoWhatta.API.Studio.Publishing.Services
 
             // Entities
             payload.Entities = (await entityMetaModelRepository.FindAllAsync(x => x.ProductId == productId, cancellationToken)).ToList();
-            payload.EntityProperties = (await entityPropertyMetaModelRepository.FindAllAsync(x => x.ProductId == productId, cancellationToken)).ToList();
+            var entityIds = payload.Entities.Select(e => e.Id).ToList();
+
+            // Properties are added per entity (AddEntityPropertyMetaModelRequest has no ProductId), so their
+            // ProductId is usually 0. Select them through their entity; keep the ProductId match for rows that have it.
+            payload.EntityProperties = (await entityPropertyMetaModelRepository.FindAllAsync(
+                    x => entityIds.Contains(x.EntityMetaModelId) || x.ProductId == productId, cancellationToken))
+                .OrderBy(x => x.EntityMetaModelId)
+                .ThenBy(x => x.Id)
+                .ToList();
 
             return payload;
         }
