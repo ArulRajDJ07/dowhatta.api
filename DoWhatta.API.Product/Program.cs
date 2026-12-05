@@ -75,7 +75,9 @@ namespace DoWhatta.API
             using (var scope = app.Services.CreateScope())
             {
                 var productDb = scope.ServiceProvider.GetRequiredService<DoWhattaProductDBContext>();
-                if (!productDb.Database.IsSqlite())
+                // Set AppSettings:DowhattaDB:SkipMigrations=true (env AppSettings__DowhattaDB__SkipMigrations=true) to start without applying EF migrations.
+                var skipMigrations = app.Configuration.GetValue<bool>("AppSettings:DowhattaDB:SkipMigrations");
+                if (!skipMigrations && !productDb.Database.IsSqlite())
                 {
                     productDb.Database.Migrate();
                 }

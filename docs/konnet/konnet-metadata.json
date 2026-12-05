@@ -1,0 +1,2093 @@
+{
+ "productId": 1,
+ "existing": {
+  "Apartment Management": 1,
+  "Field Partner Management": 2,
+  "pages": {
+   "Add Apartment": 1,
+   "Field Partners": 2,
+   "Add Field Partner": 3
+  }
+ },
+ "features": [
+  {
+   "featureName": "Onboarding & Login",
+   "featureMenu": "Get Started",
+   "description": "Partner onboarding with mobile OTP",
+   "featureType": "Form",
+   "featureOrder": 1,
+   "hasFeatureMenu": true,
+   "isActive": true,
+   "pages": [
+    {
+     "pageTitle": "Onboarding Options",
+     "slug": "onboarding/role",
+     "entityName": "UserDetail",
+     "description": "Onboarding Options",
+     "displayOrder": 1,
+     "showInMenu": false,
+     "isVisible": true,
+     "isActive": true,
+     "sections": [
+      {
+       "pageTitle": "Choose role",
+       "entityName": "UserDetail",
+       "displayOrder": 1,
+       "isVisible": true,
+       "isActive": true,
+       "fields": [
+        {
+         "entityFieldName": "RoleId",
+         "fieldName": "I am a",
+         "fieldType": 22,
+         "isRequired": true,
+         "displayOrder": 1,
+         "row": 1,
+         "width": 12,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true,
+         "optionsJson": "[\"Field Partner\", \"Apartment Partner\", \"Brand Partner\"]"
+        }
+       ]
+      }
+     ],
+     "saveConfig": null
+    },
+    {
+     "pageTitle": "Enter Mobile",
+     "slug": "onboarding/mobile",
+     "entityName": "UserDetail",
+     "description": "Enter Mobile",
+     "displayOrder": 2,
+     "showInMenu": false,
+     "isVisible": true,
+     "isActive": true,
+     "sections": [
+      {
+       "pageTitle": "Login",
+       "entityName": "UserDetail",
+       "displayOrder": 1,
+       "isVisible": true,
+       "isActive": true,
+       "fields": [
+        {
+         "entityFieldName": "PhoneNumber",
+         "fieldName": "Phone number",
+         "fieldType": 13,
+         "isRequired": true,
+         "displayOrder": 1,
+         "row": 1,
+         "width": 12,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true
+        }
+       ]
+      }
+     ],
+     "saveConfig": null
+    },
+    {
+     "pageTitle": "OTP Verification",
+     "slug": "onboarding/otp",
+     "entityName": "UserDetail",
+     "description": "OTP Verification",
+     "displayOrder": 3,
+     "showInMenu": false,
+     "isVisible": true,
+     "isActive": true,
+     "sections": [
+      {
+       "pageTitle": "Verify",
+       "entityName": "UserDetail",
+       "displayOrder": 1,
+       "isVisible": true,
+       "isActive": true,
+       "fields": [
+        {
+         "entityFieldName": "Otp",
+         "fieldName": "OTP",
+         "fieldType": 16,
+         "isRequired": true,
+         "displayOrder": 1,
+         "row": 1,
+         "width": 12,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true
+        }
+       ]
+      }
+     ],
+     "saveConfig": null
+    },
+    {
+     "pageTitle": "Partner Profile",
+     "slug": "onboarding/profile",
+     "entityName": "FieldPartner",
+     "description": "Partner Profile",
+     "displayOrder": 4,
+     "showInMenu": false,
+     "isVisible": true,
+     "isActive": true,
+     "sections": [
+      {
+       "pageTitle": "Vehicle",
+       "entityName": "FieldPartner",
+       "displayOrder": 1,
+       "isVisible": true,
+       "isActive": true,
+       "fields": [
+        {
+         "entityFieldName": "VehicleType",
+         "fieldName": "Select vehicle",
+         "fieldType": 22,
+         "isRequired": true,
+         "displayOrder": 1,
+         "row": 1,
+         "width": 12,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true,
+         "optionsJson": "[\"Bike\", \"Electric Bike\", \"No Vehicle\"]"
+        }
+       ]
+      },
+      {
+       "pageTitle": "City",
+       "entityName": "FieldPartner",
+       "displayOrder": 2,
+       "isVisible": true,
+       "isActive": true,
+       "fields": [
+        {
+         "entityFieldName": "City",
+         "fieldName": "Select city",
+         "fieldType": 22,
+         "isRequired": true,
+         "displayOrder": 1,
+         "row": 1,
+         "width": 12,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true,
+         "optionsJson": "[\"Madurai\", \"Mumbai\", \"Indore\"]"
+        }
+       ]
+      }
+     ],
+     "saveConfig": null
+    },
+    {
+     "pageTitle": "Documents Upload",
+     "slug": "onboarding/documents",
+     "entityName": "FieldPartner",
+     "description": "Documents Upload",
+     "displayOrder": 5,
+     "showInMenu": false,
+     "isVisible": true,
+     "isActive": true,
+     "sections": [
+      {
+       "pageTitle": "Documents",
+       "entityName": "FieldPartner",
+       "displayOrder": 1,
+       "isVisible": true,
+       "isActive": true,
+       "fields": [
+        {
+         "entityFieldName": "DrivingLicense",
+         "fieldName": "Driving licence",
+         "fieldType": 30,
+         "isRequired": false,
+         "displayOrder": 1,
+         "row": 1,
+         "width": 12,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true,
+         "value": ""
+        }
+       ]
+      }
+     ],
+     "saveConfig": null
+    }
+   ]
+  },
+  {
+   "featureName": "Admin Dashboard",
+   "featureMenu": "Dashboard",
+   "description": "Admin overview of partners and activity",
+   "featureType": "Form",
+   "featureOrder": 2,
+   "hasFeatureMenu": true,
+   "isActive": true,
+   "pages": [
+    {
+     "pageTitle": "Admin Dashboard",
+     "slug": "admin/dashboard",
+     "entityName": "FieldPartner",
+     "description": "Admin Dashboard",
+     "displayOrder": 1,
+     "showInMenu": true,
+     "isVisible": true,
+     "isActive": true,
+     "sections": [
+      {
+       "pageTitle": "Partner counts",
+       "entityName": "FieldPartner",
+       "displayOrder": 1,
+       "isVisible": true,
+       "isActive": true,
+       "fields": [
+        {
+         "entityFieldName": "FieldPartnerCount",
+         "fieldName": "Field partners",
+         "fieldType": 2,
+         "isRequired": false,
+         "displayOrder": 1,
+         "row": 1,
+         "width": 4,
+         "isReadOnly": true,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "ApartmentPartnerCount",
+         "fieldName": "Apartment partners",
+         "fieldType": 2,
+         "isRequired": false,
+         "displayOrder": 2,
+         "row": 1,
+         "width": 4,
+         "isReadOnly": true,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "BrandPartnerCount",
+         "fieldName": "Brand partners",
+         "fieldType": 2,
+         "isRequired": false,
+         "displayOrder": 3,
+         "row": 1,
+         "width": 4,
+         "isReadOnly": true,
+         "isVisible": true,
+         "isActive": true
+        }
+       ]
+      },
+      {
+       "pageTitle": "Field partner activity",
+       "entityName": "FieldPartner",
+       "displayOrder": 2,
+       "isVisible": true,
+       "isActive": true,
+       "fields": [
+        {
+         "entityFieldName": "LiveLocation",
+         "fieldName": "Live location",
+         "fieldType": 63,
+         "isRequired": false,
+         "displayOrder": 1,
+         "row": 1,
+         "width": 12,
+         "isReadOnly": true,
+         "isVisible": true,
+         "isActive": true
+        }
+       ]
+      }
+     ],
+     "saveConfig": null
+    },
+    {
+     "pageTitle": "Approve Partners",
+     "slug": "admin/approvals",
+     "entityName": "Brand",
+     "description": "Approve Partners",
+     "displayOrder": 2,
+     "showInMenu": true,
+     "isVisible": true,
+     "isActive": true,
+     "sections": [
+      {
+       "pageTitle": "Pending approvals",
+       "entityName": "Brand",
+       "displayOrder": 1,
+       "isVisible": true,
+       "isActive": true,
+       "fields": [
+        {
+         "entityFieldName": "BrandName",
+         "fieldName": "Partner",
+         "fieldType": 1,
+         "isRequired": false,
+         "displayOrder": 1,
+         "row": 1,
+         "width": 3,
+         "isReadOnly": true,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "Industry",
+         "fieldName": "Industry",
+         "fieldType": 1,
+         "isRequired": false,
+         "displayOrder": 2,
+         "row": 1,
+         "width": 3,
+         "isReadOnly": true,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "Status",
+         "fieldName": "Status",
+         "fieldType": 1,
+         "isRequired": false,
+         "displayOrder": 3,
+         "row": 1,
+         "width": 3,
+         "isReadOnly": true,
+         "isVisible": true,
+         "isActive": true
+        }
+       ]
+      }
+     ],
+     "saveConfig": null
+    }
+   ]
+  },
+  {
+   "featureName": "Field Partner Tasks",
+   "featureMenu": "Tasks",
+   "description": "Field partners receive and execute tasks",
+   "featureType": "Form",
+   "featureOrder": 4,
+   "hasFeatureMenu": true,
+   "isActive": true,
+   "pages": [
+    {
+     "pageTitle": "My Tasks",
+     "slug": "tasks",
+     "entityName": "PartnerTask",
+     "description": "My Tasks",
+     "displayOrder": 1,
+     "showInMenu": true,
+     "isVisible": true,
+     "isActive": true,
+     "sections": [
+      {
+       "pageTitle": "Tasks",
+       "entityName": "PartnerTask",
+       "displayOrder": 1,
+       "isVisible": true,
+       "isActive": true,
+       "fields": [
+        {
+         "entityFieldName": "Title",
+         "fieldName": "Task",
+         "fieldType": 1,
+         "isRequired": false,
+         "displayOrder": 1,
+         "row": 1,
+         "width": 3,
+         "isReadOnly": true,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "Location",
+         "fieldName": "Location",
+         "fieldType": 1,
+         "isRequired": false,
+         "displayOrder": 2,
+         "row": 1,
+         "width": 3,
+         "isReadOnly": true,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "ScheduledDate",
+         "fieldName": "Date",
+         "fieldType": 7,
+         "isRequired": false,
+         "displayOrder": 3,
+         "row": 1,
+         "width": 3,
+         "isReadOnly": true,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "Status",
+         "fieldName": "Status",
+         "fieldType": 1,
+         "isRequired": false,
+         "displayOrder": 4,
+         "row": 1,
+         "width": 3,
+         "isReadOnly": true,
+         "isVisible": true,
+         "isActive": true
+        }
+       ]
+      }
+     ],
+     "saveConfig": null
+    },
+    {
+     "pageTitle": "Add Task",
+     "slug": "tasks/add",
+     "entityName": "PartnerTask",
+     "description": "Add Task",
+     "displayOrder": 2,
+     "showInMenu": false,
+     "isVisible": true,
+     "isActive": true,
+     "sections": [
+      {
+       "pageTitle": "Task",
+       "entityName": "PartnerTask",
+       "displayOrder": 1,
+       "isVisible": true,
+       "isActive": true,
+       "fields": [
+        {
+         "entityFieldName": "Title",
+         "fieldName": "Title",
+         "fieldType": 1,
+         "isRequired": true,
+         "displayOrder": 1,
+         "row": 1,
+         "width": 12,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "TaskType",
+         "fieldName": "Task type",
+         "fieldType": 20,
+         "isRequired": true,
+         "displayOrder": 2,
+         "row": 2,
+         "width": 6,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true,
+         "optionsJson": "[\"Banner Installation\", \"Flyer Distribution\", \"Booth Setup\"]"
+        },
+        {
+         "entityFieldName": "Status",
+         "fieldName": "Status",
+         "fieldType": 20,
+         "isRequired": true,
+         "displayOrder": 3,
+         "row": 2,
+         "width": 6,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true,
+         "optionsJson": "[\"Pending\", \"In Progress\", \"Check-in\", \"Completed\"]",
+         "value": "Pending"
+        },
+        {
+         "entityFieldName": "FieldPartnerId",
+         "fieldName": "Field partner",
+         "fieldType": 20,
+         "isRequired": true,
+         "displayOrder": 4,
+         "row": 3,
+         "width": 6,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "ApartmentId",
+         "fieldName": "Apartment",
+         "fieldType": 20,
+         "isRequired": false,
+         "displayOrder": 5,
+         "row": 3,
+         "width": 6,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true
+        }
+       ]
+      },
+      {
+       "pageTitle": "Schedule",
+       "entityName": "PartnerTask",
+       "displayOrder": 2,
+       "isVisible": true,
+       "isActive": true,
+       "fields": [
+        {
+         "entityFieldName": "ScheduledDate",
+         "fieldName": "Date",
+         "fieldType": 7,
+         "isRequired": true,
+         "displayOrder": 1,
+         "row": 1,
+         "width": 4,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "StartTime",
+         "fieldName": "Start",
+         "fieldType": 8,
+         "isRequired": false,
+         "displayOrder": 2,
+         "row": 1,
+         "width": 4,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "EndTime",
+         "fieldName": "End",
+         "fieldType": 8,
+         "isRequired": false,
+         "displayOrder": 3,
+         "row": 1,
+         "width": 4,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true
+        }
+       ]
+      },
+      {
+       "pageTitle": "Location",
+       "entityName": "PartnerTask",
+       "displayOrder": 3,
+       "isVisible": true,
+       "isActive": true,
+       "fields": [
+        {
+         "entityFieldName": "Location",
+         "fieldName": "Location name",
+         "fieldType": 1,
+         "isRequired": false,
+         "displayOrder": 1,
+         "row": 1,
+         "width": 6,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "Address",
+         "fieldName": "Address",
+         "fieldType": 3,
+         "isRequired": false,
+         "displayOrder": 2,
+         "row": 2,
+         "width": 12,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "Latitude",
+         "fieldName": "Latitude",
+         "fieldType": 6,
+         "isRequired": false,
+         "displayOrder": 3,
+         "row": 3,
+         "width": 6,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "Longitude",
+         "fieldName": "Longitude",
+         "fieldType": 6,
+         "isRequired": false,
+         "displayOrder": 4,
+         "row": 3,
+         "width": 6,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "Notes",
+         "fieldName": "Notes",
+         "fieldType": 3,
+         "isRequired": false,
+         "displayOrder": 5,
+         "row": 4,
+         "width": 12,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true
+        }
+       ]
+      }
+     ],
+     "saveConfig": {
+      "mode": "internal",
+      "url": "/api/product/partnertask",
+      "httpMethod": "POST",
+      "payloadSource": "page",
+      "payloadMap": {
+       "FieldPartnerId": "FieldPartnerId",
+       "ApartmentId": "ApartmentId",
+       "Title": "Title",
+       "TaskType": "TaskType",
+       "Location": "Location",
+       "Address": "Address",
+       "Latitude": "Latitude",
+       "Longitude": "Longitude",
+       "ScheduledDate": "ScheduledDate",
+       "StartTime": "StartTime",
+       "EndTime": "EndTime",
+       "Status": "Status",
+       "Notes": "Notes"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "featureName": "Apartment Listings",
+   "featureMenu": "My Apartments",
+   "description": "Apartment list for partners",
+   "featureType": "Form",
+   "featureOrder": 5,
+   "hasFeatureMenu": true,
+   "isActive": true,
+   "pages": [
+    {
+     "pageTitle": "My Apartments",
+     "slug": "apartments",
+     "entityName": "Apartments",
+     "description": "My Apartments",
+     "displayOrder": 2,
+     "showInMenu": true,
+     "isVisible": true,
+     "isActive": true,
+     "sections": [
+      {
+       "pageTitle": "Apartments",
+       "entityName": "Apartments",
+       "displayOrder": 1,
+       "isVisible": true,
+       "isActive": true,
+       "fields": [
+        {
+         "entityFieldName": "ApartmentName",
+         "fieldName": "Apartment",
+         "fieldType": 1,
+         "isRequired": false,
+         "displayOrder": 1,
+         "row": 1,
+         "width": 3,
+         "isReadOnly": true,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "City",
+         "fieldName": "City",
+         "fieldType": 1,
+         "isRequired": false,
+         "displayOrder": 2,
+         "row": 1,
+         "width": 3,
+         "isReadOnly": true,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "ContactPerson",
+         "fieldName": "Contact",
+         "fieldType": 1,
+         "isRequired": false,
+         "displayOrder": 3,
+         "row": 1,
+         "width": 3,
+         "isReadOnly": true,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "ContactNumber",
+         "fieldName": "Phone",
+         "fieldType": 13,
+         "isRequired": false,
+         "displayOrder": 4,
+         "row": 1,
+         "width": 3,
+         "isReadOnly": true,
+         "isVisible": true,
+         "isActive": true
+        }
+       ]
+      }
+     ],
+     "saveConfig": null
+    }
+   ]
+  },
+  {
+   "featureName": "Apartment Availability & Bookings",
+   "featureMenu": "Availability",
+   "description": "Apartment partners manage listing availability",
+   "featureType": "Form",
+   "featureOrder": 6,
+   "hasFeatureMenu": true,
+   "isActive": true,
+   "pages": [
+    {
+     "pageTitle": "Enable Listings",
+     "slug": "availability",
+     "entityName": "ApartmentAvailability",
+     "description": "Enable Listings",
+     "displayOrder": 1,
+     "showInMenu": true,
+     "isVisible": true,
+     "isActive": true,
+     "sections": [
+      {
+       "pageTitle": "Listing",
+       "entityName": "ApartmentAvailability",
+       "displayOrder": 1,
+       "isVisible": true,
+       "isActive": true,
+       "fields": [
+        {
+         "entityFieldName": "ApartmentId",
+         "fieldName": "Apartment",
+         "fieldType": 20,
+         "isRequired": true,
+         "displayOrder": 1,
+         "row": 1,
+         "width": 12,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "IsListingEnabled",
+         "fieldName": "Enable listing for booking",
+         "fieldType": 19,
+         "isRequired": true,
+         "displayOrder": 2,
+         "row": 2,
+         "width": 6,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "EnableEntireWeek",
+         "fieldName": "Enable entire week",
+         "fieldType": 19,
+         "isRequired": true,
+         "displayOrder": 3,
+         "row": 2,
+         "width": 6,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "AvailableDays",
+         "fieldName": "Days",
+         "fieldType": 21,
+         "isRequired": false,
+         "displayOrder": 4,
+         "row": 3,
+         "width": 12,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true,
+         "optionsJson": "[\"Mon\", \"Tue\", \"Wed\", \"Thu\", \"Fri\", \"Sat\", \"Sun\"]"
+        },
+        {
+         "entityFieldName": "StartTime",
+         "fieldName": "From",
+         "fieldType": 8,
+         "isRequired": false,
+         "displayOrder": 5,
+         "row": 4,
+         "width": 6,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "EndTime",
+         "fieldName": "To",
+         "fieldType": 8,
+         "isRequired": false,
+         "displayOrder": 6,
+         "row": 4,
+         "width": 6,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true
+        }
+       ]
+      },
+      {
+       "pageTitle": "Period",
+       "entityName": "ApartmentAvailability",
+       "displayOrder": 2,
+       "isVisible": true,
+       "isActive": true,
+       "fields": [
+        {
+         "entityFieldName": "EnableForMonth",
+         "fieldName": "Enable for this month",
+         "fieldType": 19,
+         "isRequired": true,
+         "displayOrder": 1,
+         "row": 1,
+         "width": 6,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "ValidFrom",
+         "fieldName": "Valid from",
+         "fieldType": 7,
+         "isRequired": false,
+         "displayOrder": 2,
+         "row": 2,
+         "width": 6,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "ValidTo",
+         "fieldName": "Valid to",
+         "fieldType": 7,
+         "isRequired": false,
+         "displayOrder": 3,
+         "row": 2,
+         "width": 6,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "IsSuspended",
+         "fieldName": "Suspend listing",
+         "fieldType": 19,
+         "isRequired": true,
+         "displayOrder": 4,
+         "row": 3,
+         "width": 6,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true
+        }
+       ]
+      }
+     ],
+     "saveConfig": {
+      "mode": "internal",
+      "url": "/api/product/apartmentavailability",
+      "httpMethod": "POST",
+      "payloadSource": "page",
+      "payloadMap": {
+       "ApartmentId": "ApartmentId",
+       "IsListingEnabled": "IsListingEnabled",
+       "EnableEntireWeek": "EnableEntireWeek",
+       "AvailableDays": "AvailableDays",
+       "StartTime": "StartTime",
+       "EndTime": "EndTime",
+       "EnableForMonth": "EnableForMonth",
+       "ValidFrom": "ValidFrom",
+       "ValidTo": "ValidTo",
+       "IsSuspended": "IsSuspended"
+      }
+     }
+    },
+    {
+     "pageTitle": "Available Bookings",
+     "slug": "availability/bookings",
+     "entityName": "Booking",
+     "description": "Available Bookings",
+     "displayOrder": 2,
+     "showInMenu": true,
+     "isVisible": true,
+     "isActive": true,
+     "sections": [
+      {
+       "pageTitle": "Bookings",
+       "entityName": "Booking",
+       "displayOrder": 1,
+       "isVisible": true,
+       "isActive": true,
+       "fields": [
+        {
+         "entityFieldName": "BookingDate",
+         "fieldName": "Date",
+         "fieldType": 7,
+         "isRequired": false,
+         "displayOrder": 1,
+         "row": 1,
+         "width": 3,
+         "isReadOnly": true,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "TimeSlot",
+         "fieldName": "Time",
+         "fieldType": 1,
+         "isRequired": false,
+         "displayOrder": 2,
+         "row": 1,
+         "width": 3,
+         "isReadOnly": true,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "Status",
+         "fieldName": "Status",
+         "fieldType": 1,
+         "isRequired": false,
+         "displayOrder": 3,
+         "row": 1,
+         "width": 3,
+         "isReadOnly": true,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "Amount",
+         "fieldName": "Amount",
+         "fieldType": 41,
+         "isRequired": false,
+         "displayOrder": 4,
+         "row": 1,
+         "width": 3,
+         "isReadOnly": true,
+         "isVisible": true,
+         "isActive": true
+        }
+       ]
+      }
+     ],
+     "saveConfig": null
+    }
+   ]
+  },
+  {
+   "featureName": "Brand Partner",
+   "featureMenu": "Brand",
+   "description": "Brand registration and dashboard",
+   "featureType": "Form",
+   "featureOrder": 7,
+   "hasFeatureMenu": true,
+   "isActive": true,
+   "pages": [
+    {
+     "pageTitle": "Register Brand",
+     "slug": "brand/register",
+     "entityName": "Brand",
+     "description": "Register Brand",
+     "displayOrder": 1,
+     "showInMenu": false,
+     "isVisible": true,
+     "isActive": true,
+     "sections": [
+      {
+       "pageTitle": "Brand",
+       "entityName": "Brand",
+       "displayOrder": 1,
+       "isVisible": true,
+       "isActive": true,
+       "fields": [
+        {
+         "entityFieldName": "BrandName",
+         "fieldName": "Brand name",
+         "fieldType": 1,
+         "isRequired": true,
+         "displayOrder": 1,
+         "row": 1,
+         "width": 12,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "Industry",
+         "fieldName": "Industry",
+         "fieldType": 20,
+         "isRequired": true,
+         "displayOrder": 2,
+         "row": 2,
+         "width": 6,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true,
+         "optionsJson": "[\"Consumer Goods\", \"Food & Beverage\", \"Retail\", \"Education\", \"Health\", \"Other\"]"
+        },
+        {
+         "entityFieldName": "Website",
+         "fieldName": "Website",
+         "fieldType": 12,
+         "isRequired": false,
+         "displayOrder": 3,
+         "row": 2,
+         "width": 6,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true
+        }
+       ]
+      },
+      {
+       "pageTitle": "Contact",
+       "entityName": "Brand",
+       "displayOrder": 2,
+       "isVisible": true,
+       "isActive": true,
+       "fields": [
+        {
+         "entityFieldName": "ContactName",
+         "fieldName": "Contact name",
+         "fieldType": 1,
+         "isRequired": true,
+         "displayOrder": 1,
+         "row": 1,
+         "width": 12,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "Email",
+         "fieldName": "Email",
+         "fieldType": 5,
+         "isRequired": true,
+         "displayOrder": 2,
+         "row": 2,
+         "width": 6,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "Phone",
+         "fieldName": "Phone",
+         "fieldType": 13,
+         "isRequired": true,
+         "displayOrder": 3,
+         "row": 2,
+         "width": 6,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "Status",
+         "fieldName": "Status",
+         "fieldType": 1,
+         "isRequired": false,
+         "displayOrder": 4,
+         "row": 3,
+         "width": 6,
+         "isReadOnly": true,
+         "isVisible": true,
+         "isActive": true,
+         "value": "Pending"
+        }
+       ]
+      }
+     ],
+     "saveConfig": {
+      "mode": "internal",
+      "url": "/api/product/brand",
+      "httpMethod": "POST",
+      "payloadSource": "page",
+      "payloadMap": {
+       "BrandName": "BrandName",
+       "Industry": "Industry",
+       "Website": "Website",
+       "ContactName": "ContactName",
+       "Email": "Email",
+       "Phone": "Phone",
+       "Status": "Status"
+      }
+     }
+    },
+    {
+     "pageTitle": "Brand Dashboard",
+     "slug": "brand/dashboard",
+     "entityName": "Booking",
+     "description": "Brand Dashboard",
+     "displayOrder": 2,
+     "showInMenu": true,
+     "isVisible": true,
+     "isActive": true,
+     "sections": [
+      {
+       "pageTitle": "My bookings",
+       "entityName": "Booking",
+       "displayOrder": 1,
+       "isVisible": true,
+       "isActive": true,
+       "fields": [
+        {
+         "entityFieldName": "BookingDate",
+         "fieldName": "Date",
+         "fieldType": 7,
+         "isRequired": false,
+         "displayOrder": 1,
+         "row": 1,
+         "width": 3,
+         "isReadOnly": true,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "ApartmentId",
+         "fieldName": "Apartment",
+         "fieldType": 1,
+         "isRequired": false,
+         "displayOrder": 2,
+         "row": 1,
+         "width": 3,
+         "isReadOnly": true,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "Status",
+         "fieldName": "Status",
+         "fieldType": 1,
+         "isRequired": false,
+         "displayOrder": 3,
+         "row": 1,
+         "width": 3,
+         "isReadOnly": true,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "Amount",
+         "fieldName": "Amount",
+         "fieldType": 41,
+         "isRequired": false,
+         "displayOrder": 4,
+         "row": 1,
+         "width": 3,
+         "isReadOnly": true,
+         "isVisible": true,
+         "isActive": true
+        }
+       ]
+      }
+     ],
+     "saveConfig": null
+    }
+   ]
+  },
+  {
+   "featureName": "Brand Promotion & Booking",
+   "featureMenu": "Promote",
+   "description": "Brands find apartments, book events and post promotions",
+   "featureType": "Form",
+   "featureOrder": 8,
+   "hasFeatureMenu": true,
+   "isActive": true,
+   "pages": [
+    {
+     "pageTitle": "Promote Brand",
+     "slug": "promote",
+     "entityName": "Apartments",
+     "description": "Promote Brand",
+     "displayOrder": 1,
+     "showInMenu": true,
+     "isVisible": true,
+     "isActive": true,
+     "sections": [
+      {
+       "pageTitle": "Available apartments",
+       "entityName": "Apartments",
+       "displayOrder": 1,
+       "isVisible": true,
+       "isActive": true,
+       "fields": [
+        {
+         "entityFieldName": "ApartmentName",
+         "fieldName": "Apartment",
+         "fieldType": 1,
+         "isRequired": false,
+         "displayOrder": 1,
+         "row": 1,
+         "width": 3,
+         "isReadOnly": true,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "City",
+         "fieldName": "City",
+         "fieldType": 1,
+         "isRequired": false,
+         "displayOrder": 2,
+         "row": 1,
+         "width": 3,
+         "isReadOnly": true,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "SupportedEventTypes",
+         "fieldName": "Events",
+         "fieldType": 1,
+         "isRequired": false,
+         "displayOrder": 3,
+         "row": 1,
+         "width": 3,
+         "isReadOnly": true,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "BookingCharges",
+         "fieldName": "Charges",
+         "fieldType": 41,
+         "isRequired": false,
+         "displayOrder": 4,
+         "row": 1,
+         "width": 3,
+         "isReadOnly": true,
+         "isVisible": true,
+         "isActive": true
+        }
+       ]
+      }
+     ],
+     "saveConfig": null
+    },
+    {
+     "pageTitle": "Booking Details",
+     "slug": "promote/book",
+     "entityName": "Booking",
+     "description": "Booking Details",
+     "displayOrder": 2,
+     "showInMenu": false,
+     "isVisible": true,
+     "isActive": true,
+     "sections": [
+      {
+       "pageTitle": "Booking",
+       "entityName": "Booking",
+       "displayOrder": 1,
+       "isVisible": true,
+       "isActive": true,
+       "fields": [
+        {
+         "entityFieldName": "BrandId",
+         "fieldName": "Brand",
+         "fieldType": 20,
+         "isRequired": true,
+         "displayOrder": 1,
+         "row": 1,
+         "width": 4,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "ApartmentId",
+         "fieldName": "Apartment",
+         "fieldType": 26,
+         "isRequired": true,
+         "displayOrder": 2,
+         "row": 1,
+         "width": 4,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "EventId",
+         "fieldName": "Event",
+         "fieldType": 20,
+         "isRequired": true,
+         "displayOrder": 3,
+         "row": 1,
+         "width": 4,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "Amount",
+         "fieldName": "Total amount",
+         "fieldType": 41,
+         "isRequired": true,
+         "displayOrder": 4,
+         "row": 2,
+         "width": 6,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true
+        }
+       ]
+      },
+      {
+       "pageTitle": "Schedule",
+       "entityName": "Booking",
+       "displayOrder": 2,
+       "isVisible": true,
+       "isActive": true,
+       "fields": [
+        {
+         "entityFieldName": "BookingDate",
+         "fieldName": "Date",
+         "fieldType": 7,
+         "isRequired": true,
+         "displayOrder": 1,
+         "row": 1,
+         "width": 6,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "TimeSlot",
+         "fieldName": "Time slot",
+         "fieldType": 22,
+         "isRequired": true,
+         "displayOrder": 2,
+         "row": 1,
+         "width": 6,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true,
+         "optionsJson": "[\"10:00 AM\", \"12:00 PM\", \"3:00 PM\"]"
+        }
+       ]
+      },
+      {
+       "pageTitle": "Notes",
+       "entityName": "Booking",
+       "displayOrder": 3,
+       "isVisible": true,
+       "isActive": true,
+       "fields": [
+        {
+         "entityFieldName": "CampaignNotes",
+         "fieldName": "Campaign notes",
+         "fieldType": 3,
+         "isRequired": false,
+         "displayOrder": 1,
+         "row": 1,
+         "width": 12,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "Status",
+         "fieldName": "Status",
+         "fieldType": 1,
+         "isRequired": false,
+         "displayOrder": 2,
+         "row": 2,
+         "width": 6,
+         "isReadOnly": true,
+         "isVisible": true,
+         "isActive": true,
+         "value": "Pending"
+        }
+       ]
+      }
+     ],
+     "saveConfig": {
+      "mode": "internal",
+      "url": "/api/product/booking",
+      "httpMethod": "POST",
+      "payloadSource": "page",
+      "payloadMap": {
+       "BrandId": "BrandId",
+       "ApartmentId": "ApartmentId",
+       "EventId": "EventId",
+       "BookingDate": "BookingDate",
+       "TimeSlot": "TimeSlot",
+       "Amount": "Amount",
+       "CampaignNotes": "CampaignNotes",
+       "Status": "Status"
+      }
+     }
+    },
+    {
+     "pageTitle": "Create Promotion Post",
+     "slug": "promote/post",
+     "entityName": "PromotionPost",
+     "description": "Create Promotion Post",
+     "displayOrder": 3,
+     "showInMenu": true,
+     "isVisible": true,
+     "isActive": true,
+     "sections": [
+      {
+       "pageTitle": "Promotion",
+       "entityName": "PromotionPost",
+       "displayOrder": 1,
+       "isVisible": true,
+       "isActive": true,
+       "fields": [
+        {
+         "entityFieldName": "BrandId",
+         "fieldName": "Brand",
+         "fieldType": 20,
+         "isRequired": true,
+         "displayOrder": 1,
+         "row": 1,
+         "width": 12,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "Title",
+         "fieldName": "Promotion title",
+         "fieldType": 1,
+         "isRequired": true,
+         "displayOrder": 2,
+         "row": 2,
+         "width": 12,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "Description",
+         "fieldName": "Description",
+         "fieldType": 3,
+         "isRequired": true,
+         "displayOrder": 3,
+         "row": 3,
+         "width": 12,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true
+        }
+       ]
+      },
+      {
+       "pageTitle": "Target",
+       "entityName": "PromotionPost",
+       "displayOrder": 2,
+       "isVisible": true,
+       "isActive": true,
+       "fields": [
+        {
+         "entityFieldName": "TargetLocation",
+         "fieldName": "Target location",
+         "fieldType": 1,
+         "isRequired": false,
+         "displayOrder": 1,
+         "row": 1,
+         "width": 6,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "VenueTypes",
+         "fieldName": "Venue types",
+         "fieldType": 21,
+         "isRequired": false,
+         "displayOrder": 2,
+         "row": 1,
+         "width": 6,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true,
+         "optionsJson": "[\"Apartments\", \"Households\", \"Colleges\", \"Schools\"]"
+        },
+        {
+         "entityFieldName": "BudgetMin",
+         "fieldName": "Budget from",
+         "fieldType": 41,
+         "isRequired": false,
+         "displayOrder": 3,
+         "row": 2,
+         "width": 6,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "BudgetMax",
+         "fieldName": "Budget to",
+         "fieldType": 41,
+         "isRequired": false,
+         "displayOrder": 4,
+         "row": 2,
+         "width": 6,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "StartDate",
+         "fieldName": "Start date",
+         "fieldType": 7,
+         "isRequired": false,
+         "displayOrder": 5,
+         "row": 3,
+         "width": 6,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "EndDate",
+         "fieldName": "End date",
+         "fieldType": 7,
+         "isRequired": false,
+         "displayOrder": 6,
+         "row": 3,
+         "width": 6,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "OfferToApartment",
+         "fieldName": "Offer to apartment",
+         "fieldType": 3,
+         "isRequired": false,
+         "displayOrder": 7,
+         "row": 4,
+         "width": 12,
+         "isReadOnly": false,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "Status",
+         "fieldName": "Status",
+         "fieldType": 1,
+         "isRequired": false,
+         "displayOrder": 8,
+         "row": 5,
+         "width": 6,
+         "isReadOnly": true,
+         "isVisible": true,
+         "isActive": true,
+         "value": "Open"
+        }
+       ]
+      }
+     ],
+     "saveConfig": {
+      "mode": "internal",
+      "url": "/api/product/promotionpost",
+      "httpMethod": "POST",
+      "payloadSource": "page",
+      "payloadMap": {
+       "BrandId": "BrandId",
+       "Title": "Title",
+       "Description": "Description",
+       "TargetLocation": "TargetLocation",
+       "VenueTypes": "VenueTypes",
+       "BudgetMin": "BudgetMin",
+       "BudgetMax": "BudgetMax",
+       "OfferToApartment": "OfferToApartment",
+       "StartDate": "StartDate",
+       "EndDate": "EndDate",
+       "Status": "Status"
+      }
+     }
+    },
+    {
+     "pageTitle": "Promotion Requests",
+     "slug": "promote/requests",
+     "entityName": "PromotionPost",
+     "description": "Promotion Requests",
+     "displayOrder": 4,
+     "showInMenu": true,
+     "isVisible": true,
+     "isActive": true,
+     "sections": [
+      {
+       "pageTitle": "Requests",
+       "entityName": "PromotionPost",
+       "displayOrder": 1,
+       "isVisible": true,
+       "isActive": true,
+       "fields": [
+        {
+         "entityFieldName": "Title",
+         "fieldName": "Promotion",
+         "fieldType": 1,
+         "isRequired": false,
+         "displayOrder": 1,
+         "row": 1,
+         "width": 3,
+         "isReadOnly": true,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "TargetLocation",
+         "fieldName": "Location",
+         "fieldType": 1,
+         "isRequired": false,
+         "displayOrder": 2,
+         "row": 1,
+         "width": 3,
+         "isReadOnly": true,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "BudgetMax",
+         "fieldName": "Budget",
+         "fieldType": 41,
+         "isRequired": false,
+         "displayOrder": 3,
+         "row": 1,
+         "width": 3,
+         "isReadOnly": true,
+         "isVisible": true,
+         "isActive": true
+        },
+        {
+         "entityFieldName": "Status",
+         "fieldName": "Status",
+         "fieldType": 1,
+         "isRequired": false,
+         "displayOrder": 4,
+         "row": 1,
+         "width": 3,
+         "isReadOnly": true,
+         "isVisible": true,
+         "isActive": true
+        }
+       ]
+      }
+     ],
+     "saveConfig": null
+    }
+   ]
+  }
+ ],
+ "entities": [
+  {
+   "entityName": "PartnerTask",
+   "tableName": "PartnerTask",
+   "description": "Konnet field partner task",
+   "featureName": "Field Partner Tasks",
+   "pageTitle": "Add Task",
+   "properties": [
+    {
+     "propertyName": "OrganizationId",
+     "propertyType": "int",
+     "isRequired": true
+    },
+    {
+     "propertyName": "FieldPartnerId",
+     "propertyType": "int",
+     "isRequired": true
+    },
+    {
+     "propertyName": "ApartmentId",
+     "propertyType": "int?",
+     "isRequired": false
+    },
+    {
+     "propertyName": "Title",
+     "propertyType": "string",
+     "isRequired": true
+    },
+    {
+     "propertyName": "TaskType",
+     "propertyType": "string",
+     "isRequired": true
+    },
+    {
+     "propertyName": "Location",
+     "propertyType": "string",
+     "isRequired": false
+    },
+    {
+     "propertyName": "Address",
+     "propertyType": "string",
+     "isRequired": false
+    },
+    {
+     "propertyName": "Latitude",
+     "propertyType": "decimal",
+     "isRequired": false
+    },
+    {
+     "propertyName": "Longitude",
+     "propertyType": "decimal",
+     "isRequired": false
+    },
+    {
+     "propertyName": "ScheduledDate",
+     "propertyType": "DateTime",
+     "isRequired": true
+    },
+    {
+     "propertyName": "StartTime",
+     "propertyType": "TimeSpan",
+     "isRequired": false
+    },
+    {
+     "propertyName": "EndTime",
+     "propertyType": "TimeSpan",
+     "isRequired": false
+    },
+    {
+     "propertyName": "Status",
+     "propertyType": "string",
+     "isRequired": true
+    },
+    {
+     "propertyName": "Notes",
+     "propertyType": "string",
+     "isRequired": false
+    }
+   ]
+  },
+  {
+   "entityName": "ApartmentAvailability",
+   "tableName": "ApartmentAvailability",
+   "description": "Konnet apartment availability",
+   "featureName": "Apartment Availability & Bookings",
+   "pageTitle": "Enable Listings",
+   "properties": [
+    {
+     "propertyName": "OrganizationId",
+     "propertyType": "int",
+     "isRequired": true
+    },
+    {
+     "propertyName": "ApartmentId",
+     "propertyType": "int",
+     "isRequired": true
+    },
+    {
+     "propertyName": "IsListingEnabled",
+     "propertyType": "bool",
+     "isRequired": true
+    },
+    {
+     "propertyName": "EnableEntireWeek",
+     "propertyType": "bool",
+     "isRequired": true
+    },
+    {
+     "propertyName": "AvailableDays",
+     "propertyType": "string",
+     "isRequired": false
+    },
+    {
+     "propertyName": "StartTime",
+     "propertyType": "TimeSpan",
+     "isRequired": false
+    },
+    {
+     "propertyName": "EndTime",
+     "propertyType": "TimeSpan",
+     "isRequired": false
+    },
+    {
+     "propertyName": "EnableForMonth",
+     "propertyType": "bool",
+     "isRequired": true
+    },
+    {
+     "propertyName": "ValidFrom",
+     "propertyType": "DateTime",
+     "isRequired": false
+    },
+    {
+     "propertyName": "ValidTo",
+     "propertyType": "DateTime",
+     "isRequired": false
+    },
+    {
+     "propertyName": "IsSuspended",
+     "propertyType": "bool",
+     "isRequired": true
+    }
+   ]
+  },
+  {
+   "entityName": "Brand",
+   "tableName": "Brand",
+   "description": "Konnet brand partner",
+   "featureName": "Brand Partner",
+   "pageTitle": "Register Brand",
+   "properties": [
+    {
+     "propertyName": "OrganizationId",
+     "propertyType": "int",
+     "isRequired": true
+    },
+    {
+     "propertyName": "BrandName",
+     "propertyType": "string",
+     "isRequired": true
+    },
+    {
+     "propertyName": "Industry",
+     "propertyType": "string",
+     "isRequired": true
+    },
+    {
+     "propertyName": "Website",
+     "propertyType": "string",
+     "isRequired": false
+    },
+    {
+     "propertyName": "ContactName",
+     "propertyType": "string",
+     "isRequired": true
+    },
+    {
+     "propertyName": "Email",
+     "propertyType": "string",
+     "isRequired": true
+    },
+    {
+     "propertyName": "Phone",
+     "propertyType": "string",
+     "isRequired": true
+    },
+    {
+     "propertyName": "Status",
+     "propertyType": "string",
+     "isRequired": false
+    }
+   ]
+  },
+  {
+   "entityName": "Booking",
+   "tableName": "Booking",
+   "description": "Konnet booking",
+   "featureName": "Brand Promotion & Booking",
+   "pageTitle": "Booking Details",
+   "properties": [
+    {
+     "propertyName": "OrganizationId",
+     "propertyType": "int",
+     "isRequired": true
+    },
+    {
+     "propertyName": "BrandId",
+     "propertyType": "int",
+     "isRequired": true
+    },
+    {
+     "propertyName": "ApartmentId",
+     "propertyType": "int",
+     "isRequired": true
+    },
+    {
+     "propertyName": "EventId",
+     "propertyType": "int",
+     "isRequired": true
+    },
+    {
+     "propertyName": "BookingDate",
+     "propertyType": "DateTime",
+     "isRequired": true
+    },
+    {
+     "propertyName": "TimeSlot",
+     "propertyType": "string",
+     "isRequired": true
+    },
+    {
+     "propertyName": "Amount",
+     "propertyType": "decimal",
+     "isRequired": true
+    },
+    {
+     "propertyName": "CampaignNotes",
+     "propertyType": "string",
+     "isRequired": false
+    },
+    {
+     "propertyName": "Status",
+     "propertyType": "string",
+     "isRequired": true
+    }
+   ]
+  },
+  {
+   "entityName": "PromotionPost",
+   "tableName": "PromotionPost",
+   "description": "Konnet promotion post",
+   "featureName": "Brand Promotion & Booking",
+   "pageTitle": "Create Promotion Post",
+   "properties": [
+    {
+     "propertyName": "OrganizationId",
+     "propertyType": "int",
+     "isRequired": true
+    },
+    {
+     "propertyName": "BrandId",
+     "propertyType": "int",
+     "isRequired": true
+    },
+    {
+     "propertyName": "Title",
+     "propertyType": "string",
+     "isRequired": true
+    },
+    {
+     "propertyName": "Description",
+     "propertyType": "string",
+     "isRequired": true
+    },
+    {
+     "propertyName": "TargetLocation",
+     "propertyType": "string",
+     "isRequired": false
+    },
+    {
+     "propertyName": "VenueTypes",
+     "propertyType": "string",
+     "isRequired": false
+    },
+    {
+     "propertyName": "BudgetMin",
+     "propertyType": "decimal",
+     "isRequired": false
+    },
+    {
+     "propertyName": "BudgetMax",
+     "propertyType": "decimal",
+     "isRequired": false
+    },
+    {
+     "propertyName": "OfferToApartment",
+     "propertyType": "string",
+     "isRequired": false
+    },
+    {
+     "propertyName": "StartDate",
+     "propertyType": "DateTime",
+     "isRequired": false
+    },
+    {
+     "propertyName": "EndDate",
+     "propertyType": "DateTime",
+     "isRequired": false
+    },
+    {
+     "propertyName": "Status",
+     "propertyType": "string",
+     "isRequired": true
+    }
+   ]
+  }
+ ],
+ "navigation": [
+  {
+   "role": "Admin",
+   "platform": "Portal",
+   "icon": "shield",
+   "menus": [
+    [
+     "Dashboard",
+     "Admin Dashboard"
+    ],
+    [
+     "Approvals",
+     "Approve Partners"
+    ],
+    [
+     "Field Partners",
+     "Field Partners"
+    ]
+   ]
+  },
+  {
+   "role": "Field Partner",
+   "platform": "Mobile",
+   "icon": "bike",
+   "menus": [
+    [
+     "Tasks",
+     "My Tasks"
+    ],
+    [
+     "My Apartments",
+     "My Apartments"
+    ],
+    [
+     "Add Apartment",
+     "Add Apartment"
+    ]
+   ]
+  },
+  {
+   "role": "Apartment Partner",
+   "platform": "Mobile",
+   "icon": "building",
+   "menus": [
+    [
+     "Listings",
+     "Enable Listings"
+    ],
+    [
+     "Bookings",
+     "Available Bookings"
+    ]
+   ]
+  },
+  {
+   "role": "Brand Partner",
+   "platform": "Mobile",
+   "icon": "megaphone",
+   "menus": [
+    [
+     "Dashboard",
+     "Brand Dashboard"
+    ],
+    [
+     "Promote",
+     "Promote Brand"
+    ],
+    [
+     "Create Post",
+     "Create Promotion Post"
+    ],
+    [
+     "Requests",
+     "Promotion Requests"
+    ]
+   ]
+  }
+ ]
+}

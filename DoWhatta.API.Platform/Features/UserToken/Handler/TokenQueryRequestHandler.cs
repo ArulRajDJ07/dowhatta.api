@@ -24,6 +24,9 @@ namespace DoWhatta.API.Features.UserToken.Handler
                     claims.Add(new(ClaimTypes.MobilePhone, request.PhoneNumber.Value.ToString()));
                 claims.Add(new(ClaimTypes.NameIdentifier, userDetail.Id.ToString()));
                 claims.Add(new(ClaimTypes.Role, userDetail.RoleId.ToString()));
+                // Product API reads the organization from this claim (Runtime:OrganizationIdClaimType, default "org_id").
+                if (userDetail.OrganizationID > 0)
+                    claims.Add(new("org_id", userDetail.OrganizationID.ToString()));
 
                 var token = jwtTokenService.CreateTokenString(claims);
                 var refreshToken = jwtTokenService.GenerateRefreshToken();
