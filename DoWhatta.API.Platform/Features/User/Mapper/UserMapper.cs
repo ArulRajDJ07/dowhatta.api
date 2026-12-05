@@ -9,7 +9,10 @@ namespace DoWhatta.API.Features.User.Mapper
         public UserMapper()
         {
             CreateMap<AddUserRequest, UserDetail>();
-            CreateMap<UserDetail, UserResponse>();
+            // Never send the stored password back to the client (create, update and get-all all map through here).
+            // The property stays on UserResponse for now so clients that deserialize it don't break; it is always null.
+            CreateMap<UserDetail, UserResponse>()
+                .ForMember(d => d.Password, o => o.Ignore());
         }
     }
 }
