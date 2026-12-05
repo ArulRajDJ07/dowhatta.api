@@ -10,6 +10,7 @@ namespace DoWhatta.Platform.DTO.Features.Products.Models
         public string Name { get; set; } = default!;
         public int ProductType { get; set; }
         public string Code { get; set; } = default!;
+        public string? ShortCode { get; set; }
         public string Version { get; set; } = default!;
         public string? WorkflowJson { get; set; }
         public bool status { get; set; }

@@ -29,6 +29,8 @@ namespace DoWhatta.Platform.DTO.Runtime.Models
     {
         [JsonPropertyName("productId")] public long ProductId { get; set; }
         [JsonPropertyName("name")] public string? Name { get; set; }
+        [JsonPropertyName("code")] public string? Code { get; set; }
+        [JsonPropertyName("shortCode")] public string? ShortCode { get; set; }
     }
 
     public sealed class UserContextDto

@@ -82,6 +82,9 @@ namespace DoWhatta.API.Product.Runtime.Store
             return new ApplicationContextSnapshotDto
             {
                 OrganizationId = payload.Product?.OrganizationID ?? 0,
+                ProductName = payload.Product?.Name,
+                ProductCode = payload.Product?.Code,
+                ProductShortCode = payload.Product?.ShortCode,
                 IsImmutable = true,
                 RoutingPolicy = new RoutingPolicyDto(),
                 Roles = new List<RoleDto>(),
