@@ -15,7 +15,9 @@ namespace DoWhatta.Platform.Core.Common
         public Dictionary<string, StringValues> Headers
             => contextAccessor.HttpContext?.Request.Headers?.ToDictionary(h => h.Key, h => h.Value) ?? new();
 
-        public long? OrganizationId => null; // Implement when applicable
+        // Organization of the signed-in caller, from the "org_id" claim that the Platform login issues.
+        public long? OrganizationId =>
+            long.TryParse(contextAccessor.HttpContext?.User?.FindFirst("org_id")?.Value, out var orgId) ? orgId : null;
 
         public string? CorrelationId => contextAccessor.HttpContext?.TraceIdentifier;
 
