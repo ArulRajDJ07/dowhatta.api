@@ -21,6 +21,7 @@ namespace DoWhatta.Platform.DTO.Runtime.Models
         [JsonPropertyName("features")] public List<FeatureDto> Features { get; set; } = new();
         [JsonPropertyName("navigation")] public NavigationModelDto Navigation { get; set; } = new();
         [JsonPropertyName("roles")] public List<RoleDto> Roles { get; set; } = new();
+        [JsonPropertyName("entities")] public List<EntityDto> Entities { get; set; } = new();
 
         [JsonPropertyName("landingRoute")] public string? LandingRoute { get; set; }
     }
@@ -68,6 +69,30 @@ namespace DoWhatta.Platform.DTO.Runtime.Models
         [JsonPropertyName("pageKey")] public string? PageKey { get; set; }
         [JsonPropertyName("displayOrder")] public int DisplayOrder { get; set; }
         [JsonPropertyName("isVisible")] public bool IsVisible { get; set; } = true;
+    }
+
+    public sealed class EntityDto
+    {
+        [JsonPropertyName("entityId")] public long EntityId { get; set; }
+        [JsonPropertyName("name")] public string Name { get; set; } = default!;
+        [JsonPropertyName("tableName")] public string? TableName { get; set; }
+        [JsonPropertyName("databaseMarker")] public string? DatabaseMarker { get; set; }
+        [JsonPropertyName("primaryKey")] public string? PrimaryKey { get; set; }
+        [JsonPropertyName("featureKey")] public string? FeatureKey { get; set; }
+        [JsonPropertyName("pageKey")] public string? PageKey { get; set; }
+        [JsonPropertyName("sectionId")] public long? SectionId { get; set; }
+        [JsonPropertyName("properties")] public List<EntityPropertyDto> Properties { get; set; } = new();
+    }
+
+    public sealed class EntityPropertyDto
+    {
+        [JsonPropertyName("propertyId")] public long PropertyId { get; set; }
+        [JsonPropertyName("name")] public string Name { get; set; } = default!;
+        [JsonPropertyName("type")] public string? Type { get; set; }
+        [JsonPropertyName("isRequired")] public bool IsRequired { get; set; }
+        [JsonPropertyName("maxLength")] public int? MaxLength { get; set; }
+        [JsonPropertyName("foreignKeyEntity")] public string? ForeignKeyEntity { get; set; }
+        [JsonPropertyName("navigationProperty")] public string? NavigationProperty { get; set; }
     }
 
     public sealed class RoleDto
