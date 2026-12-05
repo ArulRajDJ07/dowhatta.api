@@ -3,17 +3,21 @@ using DoWhatta.API.Product.Apps.Konnet.Features.Apartmentss.Mapper;
 using DoWhatta.API.Product.Apps.Konnet.Features.Events.Mapper;
 using DoWhatta.API.Product.Apps.Konnet.Features.FieldPartners.Mapper;
 using DoWhatta.API.Product.Data;
+using DoWhatta.API.Product.Runtime.Store;
 using DoWhatta.API.Product.Security;
 using DoWhatta.API.Product.Security.Authorization;
 using DoWhatta.API.Services;
 using DoWhatta.Platform.Builder;
 using DoWhatta.Platform.Core.Common;
+using DoWhatta.Platform.Core.Runtime.Abstractions;
+using DoWhatta.Platform.Core.Runtime.Settings;
 using DoWhatta.Platform.Core.Settings;
 using DoWhatta.Platform.Data.Extensions;
 using DoWhatta.Platform.Infrastructure.HttpClients;
 using DoWhatta.Platform.Infrastructure.Messaging.ServiceBus;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace DoWhatta.API
 {
@@ -48,6 +52,18 @@ namespace DoWhatta.API
                     .AddDoWhattaProductDatabase<DoWhattaProductDBContext>(builder.Configuration);
             builder.Services.AddPlatformServices(builder.Configuration);
             builder.Services.AddExternalServiceClient<InternalServiceSettings>(builder.Configuration);
+
+            #region Runtime snapshot source
+
+            // Runtime:SnapshotProvider selects where the runtime reads ApplicationContextSnapshots from:
+            // "Database" = the ApplicationContextSnapshot table Studio publishes to; "File" (default) = Runtime:SnapshotFolder.
+            var snapshotProvider = builder.Configuration.GetValue<string>($"{RuntimeSettings.SectionName}:SnapshotProvider");
+            if (string.Equals(snapshotProvider, "Database", StringComparison.OrdinalIgnoreCase))
+            {
+                builder.Services.Replace(ServiceDescriptor.Singleton<IApplicationContextSnapshotStore, DatabaseApplicationContextSnapshotStore>());
+            }
+
+            #endregion
 
             #region Product Authorization (Runtime)
 
