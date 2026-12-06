@@ -47,6 +47,8 @@ namespace DoWhatta.Platform.DTO.Features.ProductNavigations.Models
 
         public int? ProductFeatureId { get; set; }
 
+        public int? FeaturePageId { get; set; }
+
         #endregion
     }
 }

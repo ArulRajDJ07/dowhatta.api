@@ -31,9 +31,10 @@ namespace DoWhatta.API.Runtime
 
         #region Endpoints
 
+        /// <param name="platform">Optional: "Portal" or "Mobile" returns only that platform's menus.</param>
         [HttpGet("context")]
-        public Task<ApplicationRuntimeContextDto> GetRuntimeContext([FromQuery] long? organizationId, [FromQuery] long? productId) =>
-            _mediator.Send(new BuildApplicationRuntimeContextQuery(organizationId, productId));
+        public Task<ApplicationRuntimeContextDto> GetRuntimeContext([FromQuery] long? organizationId, [FromQuery] long? productId, [FromQuery] string? platform) =>
+            _mediator.Send(new BuildApplicationRuntimeContextQuery(organizationId, productId, platform));
 
         [HttpGet("snapshot/active")]
         public async Task<ActionResult<ApplicationContextSnapshotDto>> GetActiveSnapshot([FromQuery] long organizationId, [FromQuery] long productId, CancellationToken ct)

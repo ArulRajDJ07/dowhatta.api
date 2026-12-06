@@ -1,4 +1,4 @@
-﻿namespace DoWhatta.Platform.Entities
+namespace DoWhatta.Platform.Entities
 {
     public class Product : BaseEntity
     {
@@ -10,6 +10,8 @@
         /// <summary>Short product code (max 10), e.g. "KNT". Optional; carried into the published snapshot and the runtime context.</summary>
         public string? ShortCode { get; set; }
         public string Version { get; set; } = default!;
+        /// <summary>Route the runtime opens first (e.g. "onboarding/role"). Optional; carried into the published snapshot.</summary>
+        public string? LandingRoute { get; set; }
         public string? WorkflowJson { get; set; }
         public bool status { get;set; }
         public ICollection<ProductFeature> ProductFeature { get; set; }

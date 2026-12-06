@@ -44,6 +44,9 @@ namespace DoWhatta.Platform.DTO.Features.ProductNavigations.Models
 
         
         public int? ProductFeatureId { get; set; }
+
+        /// <summary>Page this menu opens (FeaturePage.Id). Null on update keeps the stored link.</summary>
+        public int? FeaturePageId { get; set; }
         }
 
 

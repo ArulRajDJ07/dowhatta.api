@@ -1,4 +1,4 @@
-﻿using DoWhatta.Platform.Entities;
+using DoWhatta.Platform.Entities;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore;
 using DoWhatta.Platform.Data.Marker;
@@ -29,7 +29,7 @@ namespace DoWhatta.API.Data.Configuration
             builder.Property(x => x.WorkflowStage).HasMaxLength(LengthConstants.IdMaxLength);
             builder.Property(x => x.WorkflowStatus).HasMaxLength(LengthConstants.IdMaxLength);
             builder.Property(x => x.WorkflowJson);
-            builder.Property(x => x.SaveConfigJson).HasMaxLength(LengthConstants.DataMaxLength);
+            builder.Property(x => x.SaveConfigJson); // nvarchar(max): save configs outgrew the old 1000-character cap
             builder.Property(x => x.RequiresApproval);
             builder.Property(x => x.IsEditableInStage);
             builder.Property(x => x.IsEditableInStage);

@@ -8,7 +8,9 @@
         {
             public ProductNavigationMapper()
             {
-                CreateMap<AddProductNavigationRequest, ProductNavigation>();
+                // FeaturePageId is new on the request: a client that does not send it keeps the stored link.
+                CreateMap<AddProductNavigationRequest, ProductNavigation>()
+                    .ForMember(d => d.FeaturePageId, o => o.Condition(s => s.FeaturePageId != null));
                 CreateMap<ProductNavigation, ProductNavigationResponse>();
             }
         }

@@ -32,7 +32,10 @@ namespace DoWhatta.Platform.Core.Runtime.Services
 
         #region Build
 
-        public async Task<ApplicationRuntimeContextDto> BuildRuntimeContext(long? organizationId, long? productId, CancellationToken ct)
+        public Task<ApplicationRuntimeContextDto> BuildRuntimeContext(long? organizationId, long? productId, CancellationToken ct) =>
+            BuildRuntimeContext(organizationId, productId, null, ct);
+
+        public async Task<ApplicationRuntimeContextDto> BuildRuntimeContext(long? organizationId, long? productId, string? platform, CancellationToken ct)
         {
             #region 1 Identity Resolution
 
@@ -89,6 +92,9 @@ namespace DoWhatta.Platform.Core.Runtime.Services
 
             var navItems = snapshot.Navigation.Items
                 .Where(i => i.IsVisible)
+                .Where(i => string.IsNullOrWhiteSpace(platform)
+                            || string.IsNullOrWhiteSpace(i.Platform)
+                            || string.Equals(i.Platform, platform, StringComparison.OrdinalIgnoreCase))
                 .OrderBy(i => i.DisplayOrder)
                 .ToList();
 
@@ -96,7 +102,7 @@ namespace DoWhatta.Platform.Core.Runtime.Services
 
             #region 9 Landing Resolution
 
-            var landing = ResolveLanding(snapshot, navItems);
+            var landing = ResolveLanding(snapshot, navItems, platform);
 
             #endregion
 
@@ -191,9 +197,14 @@ namespace DoWhatta.Platform.Core.Runtime.Services
             return perms;
         }
 
-        private static string ResolveLanding(ApplicationContextSnapshotDto snapshot, List<NavigationItemDto> navItems)
+        private static string ResolveLanding(ApplicationContextSnapshotDto snapshot, List<NavigationItemDto> navItems, string? platform)
         {
-            if (!string.IsNullOrWhiteSpace(snapshot.LandingRoute)) return snapshot.LandingRoute;
+            // The product landing route applies to every platform, unless a platform is asked for and none of its
+            // menus routes there (e.g. an admin-portal landing route asked for by the mobile app).
+            if (!string.IsNullOrWhiteSpace(snapshot.LandingRoute)
+                && (string.IsNullOrWhiteSpace(platform)
+                    || navItems.Any(i => string.Equals(i.Route, snapshot.LandingRoute, StringComparison.OrdinalIgnoreCase))))
+                return snapshot.LandingRoute;
 
             var firstRoutable = navItems.FirstOrDefault(i => !string.IsNullOrWhiteSpace(i.Route))?.Route;
             if (!string.IsNullOrWhiteSpace(firstRoutable)) return firstRoutable!;
