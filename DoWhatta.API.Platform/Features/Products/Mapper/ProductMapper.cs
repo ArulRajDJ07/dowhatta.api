@@ -1,4 +1,4 @@
-﻿using AutoMapper;
+using AutoMapper;
 using DoWhatta.Platform.DTO.Common;
 using DoWhatta.Platform.DTO.Features.ProductFeatures.Models;
 using DoWhatta.Platform.DTO.Features.Products.Models;
@@ -10,7 +10,8 @@ namespace DoWhatta.API.Features.Products.Mapper
     {
         public ProductMapper()
         {
-            CreateMap<AddProductRequest, Product>();
+            CreateMap<AddProductRequest, Product>()
+                .ForMember(d => d.LandingRoute, o => o.Condition(s => s.LandingRoute != null));
             CreateMap<Product, ProductResponse>();
             CreateMap<UpdateWorkflowJsonRequest, Product>();
         }

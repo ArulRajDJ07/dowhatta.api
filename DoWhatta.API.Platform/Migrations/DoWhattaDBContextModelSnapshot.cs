@@ -244,8 +244,7 @@ namespace DoWhatta.API.Platform.Migrations
                         .HasColumnType("bit");
 
                     b.Property<string>("SaveConfigJson")
-                        .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)");
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<bool>("ShowInMenu")
                         .HasColumnType("bit");
@@ -523,8 +522,7 @@ namespace DoWhatta.API.Platform.Migrations
                         .HasColumnType("nvarchar(256)");
 
                     b.Property<string>("SaveConfigJson")
-                        .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)");
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("WorkflowJson")
                         .HasColumnType("nvarchar(max)");
@@ -551,6 +549,10 @@ namespace DoWhatta.API.Platform.Migrations
 
                     b.Property<DateTimeOffset?>("CreatedAt")
                         .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("LandingRoute")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
 
                     b.Property<DateTimeOffset?>("ModifiedAt")
                         .HasColumnType("datetimeoffset");

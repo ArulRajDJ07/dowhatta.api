@@ -1,4 +1,4 @@
-﻿
+
 using DoWhatta.Platform.DTO.Features.ProductFeatures.Models;
 using DoWhatta.Platform.DTO.Model;
 namespace DoWhatta.Platform.DTO.Features.Products.Models
@@ -13,6 +13,7 @@ namespace DoWhatta.Platform.DTO.Features.Products.Models
         public string Code { get; set; } = default!;
         public string? ShortCode { get; set; }
         public string Version { get; set; } = default!;
+        public string? LandingRoute { get; set; }
         public string? WorkflowJson { get; set; }
         public bool status { get; set; }
         public List<ProductFeatureResponse> Features { get; set; }
