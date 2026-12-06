@@ -8,6 +8,6 @@ namespace DoWhatta.API.Data.Repositories.Interface
     {
         public Task<UserDetail?> GetUserDetail(string? PhoneNumber);
         
-        public Task<UserDetail?> FindUserByEmailOrPhoneNumber(string password, string? email, long? PhoneNumber);
+        public Task<UserDetail?> FindByLogin(string? email, long? phoneNumber);
     }
 }

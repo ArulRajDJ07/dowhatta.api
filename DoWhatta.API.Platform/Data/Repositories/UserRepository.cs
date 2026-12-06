@@ -11,21 +11,14 @@ namespace DoWhatta.API.Data.Repositories
         {
             return await DbSet.AsNoTracking().FirstOrDefaultAsync(x => string.Equals(x.PhoneNumber, PhoneNumber));
         }
-        public async Task<UserDetail?> FindUserByEmailOrPhoneNumber(string password, string? email, long? PhoneNumber)
+        /// <summary>The user with this email (user name) or phone number; the password is checked by the caller.</summary>
+        public async Task<UserDetail?> FindByLogin(string? email, long? phoneNumber)
         {
-            UserDetail? userDetail = default!;
             if (!string.IsNullOrWhiteSpace(email))
-            {
-                userDetail = await DbSet.Where(predicate: user =>
-                 user.UserName== email
-                && (user.Password == password)).FirstOrDefaultAsync();
-            }
-            else if (PhoneNumber.HasValue)
-            {
-                userDetail = await DbSet.Where(predicate: user => user.PhoneNumber == PhoneNumber && (user.Password == password))
-                                  .FirstOrDefaultAsync();
-            }
-            return userDetail;
+                return await DbSet.FirstOrDefaultAsync(user => user.UserName == email);
+            if (phoneNumber.HasValue)
+                return await DbSet.FirstOrDefaultAsync(user => user.PhoneNumber == phoneNumber);
+            return null;
         }
     }
 }

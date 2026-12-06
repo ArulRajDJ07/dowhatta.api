@@ -1,25 +1,34 @@
-using Microsoft.AspNetCore.Http;
+﻿using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 
 namespace DoWhatta.Platform.Core.Exceptions
 {
     /// <summary>
-    /// Returns 404 (problem details) when an action throws <see cref="KeyNotFoundException"/>, e.g. the update and
-    /// delete handlers for a missing or deleted id. Other exceptions are left alone.
+    /// Maps a few exceptions thrown by actions to problem-details responses: <see cref="KeyNotFoundException"/> to 404
+    /// (missing or deleted id), <see cref="UnauthorizedAccessException"/> to 401 (failed login) and
+    /// <see cref="System.ComponentModel.DataAnnotations.ValidationException"/> to 400 (invalid input). Other exceptions are left alone.
     /// </summary>
     public sealed class NotFoundExceptionFilter : IExceptionFilter
     {
         public void OnException(ExceptionContext context)
         {
-            if (context.Exception is not KeyNotFoundException ex) return;
-
-            context.Result = new NotFoundObjectResult(new ProblemDetails
+            var (status, title) = context.Exception switch
             {
-                Title = "Not Found",
-                Status = StatusCodes.Status404NotFound,
-                Detail = ex.Message
-            });
+                KeyNotFoundException => (StatusCodes.Status404NotFound, "Not Found"),
+                UnauthorizedAccessException => (StatusCodes.Status401Unauthorized, "Unauthorized"),
+                System.ComponentModel.DataAnnotations.ValidationException => (StatusCodes.Status400BadRequest, "Bad Request"),
+                _ => (0, null)
+            };
+            if (status == 0) return;
+
+            context.Result = new ObjectResult(new ProblemDetails
+            {
+                Title = title,
+                Status = status,
+                Detail = context.Exception.Message
+            })
+            { StatusCode = status };
             context.ExceptionHandled = true;
         }
     }
