@@ -12,28 +12,28 @@ namespace DoWhatta.Platform.DTO.Features.Apartmentss.Models
         public string Address { get; set; }
 
 
-        public string City { get; set; }
+        public string? City { get; set; }
 
 
-        public string Pincode { get; set; }
+        public string? Pincode { get; set; }
 
 
-        public string ContactPerson { get; set; }
+        public string? ContactPerson { get; set; }
 
 
-        public string ContactNumber { get; set; }
+        public string? ContactNumber { get; set; }
 
 
-        public string Email { get; set; }
+        public string? Email { get; set; }
 
 
-        public string SupportedEventTypes { get; set; }
+        public string? SupportedEventTypes { get; set; }
 
 
-        public string AllowedPromotions { get; set; }
+        public string? AllowedPromotions { get; set; }
 
 
-        public string AvailableAmenities { get; set; }
+        public string? AvailableAmenities { get; set; }
 
         [Required]
         public bool IsBookingAdvanceRequired { get; set; }
@@ -45,12 +45,12 @@ namespace DoWhatta.Platform.DTO.Features.Apartmentss.Models
         public int BookingWindowDays { get; set; }
 
 
-        public string NoiseRestrictionTime { get; set; }
+        public string? NoiseRestrictionTime { get; set; }
 
 
         public int MaxVisitorsAllowed { get; set; }
 
 
-        public string SecurityProtocols { get; set; }
+        public string? SecurityProtocols { get; set; }
     }
 }

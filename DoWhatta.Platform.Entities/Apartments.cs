@@ -4,9 +4,10 @@
 
 namespace DoWhatta.Platform.Entities
 {
-    public class Apartments : BaseEntity, ISoftDeletable
+    public class Apartments : BaseEntity, ISoftDeletable, IOrganizationScoped
     {
         public bool IsDeleted { get; set; }
+        public int OrganizationId { get; set; }
 
         [Key]
         public int Id { get; set; }
@@ -16,22 +17,22 @@ namespace DoWhatta.Platform.Entities
 
         [Required]
         public string Address { get; set; }
-        public string City { get; set; }
-        public string Pincode { get; set; }
-        public string ContactPerson { get; set; }
-        public string ContactNumber { get; set; }
-        public string Email { get; set; }
-        public string SupportedEventTypes { get; set; }
-        public string AllowedPromotions { get; set; }
-        public string AvailableAmenities { get; set; }
+        public string? City { get; set; }
+        public string? Pincode { get; set; }
+        public string? ContactPerson { get; set; }
+        public string? ContactNumber { get; set; }
+        public string? Email { get; set; }
+        public string? SupportedEventTypes { get; set; }
+        public string? AllowedPromotions { get; set; }
+        public string? AvailableAmenities { get; set; }
         [Required]
         public bool IsBookingAdvanceRequired { get; set; }
         public decimal BookingCharges { get; set; }
         [Required]
         public int BookingWindowDays { get; set; }
-        public string NoiseRestrictionTime { get; set; }
+        public string? NoiseRestrictionTime { get; set; }
         public int MaxVisitorsAllowed { get; set; }
-        public string SecurityProtocols { get; set; }
+        public string? SecurityProtocols { get; set; }
         public int FieldPartnerID { get; set; }
     }
 }

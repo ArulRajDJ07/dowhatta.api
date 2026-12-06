@@ -4,9 +4,10 @@
 
 namespace DoWhatta.Platform.Entities
 {
-    public class Event : BaseEntity, ISoftDeletable
+    public class Event : BaseEntity, ISoftDeletable, IOrganizationScoped
     {
         public bool IsDeleted { get; set; }
+        public int OrganizationId { get; set; }
 
         [Key]
         public int Id { get; set; }
@@ -14,6 +15,6 @@ namespace DoWhatta.Platform.Entities
         public string EventName { get; set; }
         [Required]
         public string Category { get; set; }
-        public string Description { get; set; }
+        public string? Description { get; set; }
     }
 }

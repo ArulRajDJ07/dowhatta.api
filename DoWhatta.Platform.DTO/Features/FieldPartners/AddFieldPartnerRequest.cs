@@ -12,7 +12,7 @@ namespace DoWhatta.Platform.DTO.Features.FieldPartners.Models
         public string MobileNumber { get; set; }
 
         
-        public string EmailAddress { get; set; }
+        public string? EmailAddress { get; set; }
 
         [Required]
         public DateTime DateOfBirth { get; set; }
@@ -51,7 +51,7 @@ namespace DoWhatta.Platform.DTO.Features.FieldPartners.Models
         public string DrivingLicense { get; set; }
 
         
-        public string RCBook { get; set; }
+        public string? RCBook { get; set; }
 
         [Required]
         public string AccountHolderName { get; set; }
