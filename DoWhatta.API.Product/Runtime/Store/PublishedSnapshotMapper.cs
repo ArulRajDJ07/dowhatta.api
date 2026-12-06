@@ -108,7 +108,8 @@ namespace DoWhatta.API.Product.Runtime.Store
                             Route = pageRoutes.GetValueOrDefault(p.Id)
                                     ?? (f.DefaultPageId == p.Id && !string.IsNullOrWhiteSpace(f.DefaultRoute) ? f.DefaultRoute : null)
                                     ?? p.Slug
-                                    ?? string.Empty
+                                    ?? string.Empty,
+                            Sections = MapSections(payload, p.Id)
                         })
                         .ToList()
                 }).ToList(),
@@ -165,6 +166,53 @@ namespace DoWhatta.API.Product.Runtime.Store
             };
         }
 
+        // Sections of a page in display order, each with its fields. Inactive sections are left out, as inactive pages are.
+        // Fields are not filtered on IsActive: it defaults to false on fields created through the API, so it is
+        // passed through as isActive instead. Deleted sections and fields never reach the payload.
+        private static List<SectionDto> MapSections(PublishedSnapshotPayload payload, int pageId) =>
+            payload.Sections
+                .Where(s => s.FeaturePageId == pageId && s.IsActive)
+                .OrderBy(s => s.DisplayOrder).ThenBy(s => s.Id)
+                .Select(s => new SectionDto
+                {
+                    SectionId = s.Id,
+                    Name = s.PageTitle,
+                    EntityName = s.EntityName,
+                    Description = s.Description,
+                    DisplayOrder = s.DisplayOrder,
+                    IsVisible = s.IsVisible,
+                    LayoutTemplate = s.LayoutTemplate,
+                    SaveConfigJson = s.SaveConfigJson,
+                    WorkflowJson = s.WorkflowJson,
+                    Fields = payload.Fields
+                        .Where(f => f.PageSectionId == s.Id)
+                        .OrderBy(f => f.DisplayOrder ?? 0).ThenBy(f => f.Id)
+                        .Select(f => new FieldDto
+                        {
+                            FieldId = f.Id,
+                            Name = f.FieldName,
+                            EntityFieldName = f.EntityFieldName,
+                            FieldType = f.FieldType.ToString(),
+                            Placeholder = f.Placeholder,
+                            Tooltip = f.Tooltip,
+                            Value = f.Value,
+                            DisplayOrder = f.DisplayOrder ?? 0,
+                            Row = f.Row,
+                            Width = f.Width,
+                            IsRequired = f.IsRequired,
+                            IsVisible = f.IsVisible,
+                            IsReadOnly = f.IsReadOnly,
+                            IsActive = f.IsActive,
+                            CssClass = f.CssClass,
+                            Style = f.Style,
+                            OptionsJson = f.OptionsJson,
+                            ValidationRulesJson = f.ValidationRulesJson,
+                            RenderConditionExpression = f.RenderConditionExpression
+                        })
+                        .ToList()
+                })
+                .ToList();
+
         private static string FeatureKey(ProductFeature f) =>
             string.IsNullOrWhiteSpace(f.FeatureCode) ? $"feature-{f.Id}" : f.FeatureCode!;
 
@@ -181,6 +229,8 @@ namespace DoWhatta.API.Product.Runtime.Store
             public global::DoWhatta.Platform.Entities.Product? Product { get; set; }
             public List<ProductFeature> Features { get; set; } = new();
             public List<FeaturePage> Pages { get; set; } = new();
+            public List<PageSection> Sections { get; set; } = new();
+            public List<PageField> Fields { get; set; } = new();
             public List<ProductNavigation> Navigation { get; set; } = new();
             public List<EntityMetaModel> Entities { get; set; } = new();
             public List<EntityPropertyMetaModel> EntityProperties { get; set; } = new();
