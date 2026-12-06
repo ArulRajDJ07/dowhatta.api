@@ -4,8 +4,10 @@
 
     namespace DoWhatta.Platform.Entities
     {
-        public class EntityMaster : BaseEntity
+        public class EntityMaster : BaseEntity, ISoftDeletable
         {
+            public bool IsDeleted { get; set; }
+
             [Key]
             public int Id { get; set; }
 

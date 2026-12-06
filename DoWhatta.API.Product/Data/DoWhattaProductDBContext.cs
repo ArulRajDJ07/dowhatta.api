@@ -43,14 +43,19 @@ namespace DoWhatta.API.Product.Data
                     .MakeGenericMethod(entityType.ClrType)
                     .Invoke(this, [modelBuilder]);
             }
+
+            ApplySoftDeleteFilters(modelBuilder);
         }
+
+        /// <summary>Name of the organization query filter (named, so it combines with the soft-delete filter).</summary>
+        public const string OrganizationFilter = "Organization";
 
         private int? CurrentOrganizationId => (int?)_currentContextProvider.OrganizationId;
 
         private void ApplyOrganizationFilter<TEntity>(ModelBuilder modelBuilder)
             where TEntity : class, IOrganizationScoped
         {
-            modelBuilder.Entity<TEntity>().HasQueryFilter(e => e.OrganizationId == CurrentOrganizationId);
+            modelBuilder.Entity<TEntity>().HasQueryFilter(OrganizationFilter, e => e.OrganizationId == CurrentOrganizationId);
         }
 
         public override int SaveChanges()

@@ -8,8 +8,10 @@ using System.Threading.Tasks;
 
 namespace DoWhatta.Platform.Entities
 {
-    public class PageField : BaseEntity
+    public class PageField : BaseEntity, ISoftDeletable
     {
+        public bool IsDeleted { get; set; }
+
         public int PageSectionId { get; set; }
         public string FieldName { get; set; } // Label for the field
         public PageFieldType FieldType { get; set; } // e.g. text, radio, dropdown, date

@@ -1,4 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using DoWhatta.Platform.Entities;
+using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -22,9 +23,22 @@ namespace DoWhatta.Platform.Data.Base
             return response.Entity;
         }
 
-        public Task DeleteAsync(TEntity entity, CancellationToken cancellationToken = default)
+        /// <summary>
+        /// Soft-deletes an <see cref="ISoftDeletable"/> entity (sets IsDeleted, keeps the row); removes any other entity.
+        /// </summary>
+        public async Task DeleteAsync(TEntity entity, CancellationToken cancellationToken = default)
         {
-            throw new NotImplementedException();
+            if (entity is ISoftDeletable softDeletable)
+            {
+                softDeletable.IsDeleted = true;
+                DbSet.Update(entity);
+            }
+            else
+            {
+                DbSet.Remove(entity);
+            }
+
+            await ApplicationDbContext.SaveChangesAsync(cancellationToken);
         }
 
         public async Task<IEnumerable<TEntity>> FindAllAsync(Expression<Func<TEntity, bool>> expression, CancellationToken cancellationToken = default)

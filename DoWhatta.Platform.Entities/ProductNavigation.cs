@@ -4,8 +4,10 @@
 
     namespace DoWhatta.Platform.Entities
     {
-        public class ProductNavigation : BaseEntity
+        public class ProductNavigation : BaseEntity, ISoftDeletable
         {
+            public bool IsDeleted { get; set; }
+
 
         [Required]
         public int ProductId { get; set; }

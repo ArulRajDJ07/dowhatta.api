@@ -4,8 +4,10 @@
 
 namespace DoWhatta.Platform.Entities
 {
-    public class Apartments : BaseEntity
+    public class Apartments : BaseEntity, ISoftDeletable
     {
+        public bool IsDeleted { get; set; }
+
         [Key]
         public int Id { get; set; }
 

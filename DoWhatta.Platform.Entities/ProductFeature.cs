@@ -8,8 +8,10 @@ using System.Threading.Tasks;
 
 namespace DoWhatta.Platform.Entities
 {
-    public class ProductFeature : BaseEntity
+    public class ProductFeature : BaseEntity, ISoftDeletable
     {
+        public bool IsDeleted { get; set; }
+
         public int ProductId { get; set; }
         public string? FeatureName { get; set; }
         public string? FeatureMenu { get; set; }

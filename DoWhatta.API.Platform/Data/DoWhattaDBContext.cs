@@ -31,6 +31,8 @@ namespace DoWhatta.API.Data
                         i.GetGenericTypeDefinition() == typeof(IEntityTypeConfiguration<>)) &&
                     markerType.IsAssignableFrom(type)
             );
+
+            ApplySoftDeleteFilters(modelBuilder);
         }
 
         public override int SaveChanges()

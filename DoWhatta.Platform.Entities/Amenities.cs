@@ -4,8 +4,10 @@
 
 namespace DoWhatta.Platform.Entities
 {
-    public class Amenities : BaseEntity
+    public class Amenities : BaseEntity, ISoftDeletable
     {
+        public bool IsDeleted { get; set; }
+
         [Required]
         public string AmenityName { get; set; }
 

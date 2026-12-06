@@ -1,7 +1,9 @@
 namespace DoWhatta.Platform.Entities
 {
-    public class Product : BaseEntity
+    public class Product : BaseEntity, ISoftDeletable
     {
+        public bool IsDeleted { get; set; }
+
         public int ProductTemplateID { get; set; }
         public int OrganizationID { get; set; }
         public string Name { get; set; } = default!;
