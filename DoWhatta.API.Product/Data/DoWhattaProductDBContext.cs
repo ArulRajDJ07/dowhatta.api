@@ -101,8 +101,11 @@ namespace DoWhatta.API.Product.Data
 
             foreach (var entry in entries)
             {
-                entry.Property(DatabaseConstants.ModifiedBy).CurrentValue = user.Id;
-                entry.Property(DatabaseConstants.ModifiedAt).CurrentValue = DateTimeOffset.UtcNow;
+                // Not every entity has the audit columns (e.g. the authorization tables).
+                if (entry.Metadata.FindProperty(DatabaseConstants.ModifiedBy) is not null)
+                    entry.Property(DatabaseConstants.ModifiedBy).CurrentValue = user.Id;
+                if (entry.Metadata.FindProperty(DatabaseConstants.ModifiedAt) is not null)
+                    entry.Property(DatabaseConstants.ModifiedAt).CurrentValue = DateTimeOffset.UtcNow;
             }
         }
 
