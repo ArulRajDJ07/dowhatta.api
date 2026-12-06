@@ -111,6 +111,35 @@ namespace DoWhatta.API.Product.Runtime.Store
                         .ToList()
                 }).ToList(),
 
+                Entities = payload.Entities
+                    .OrderBy(e => e.Id)
+                    .Select(e => new EntityDto
+                    {
+                        EntityId = e.Id,
+                        Name = e.EntityName,
+                        TableName = e.TableName,
+                        DatabaseMarker = e.DatabaseMarker,
+                        PrimaryKey = e.PrimaryKey,
+                        FeatureKey = featureKeys.GetValueOrDefault(e.FeatureId),
+                        PageKey = pageKeys.GetValueOrDefault(e.PageID),
+                        SectionId = e.SectionId > 0 ? e.SectionId : null,
+                        Properties = payload.EntityProperties
+                            .Where(p => p.EntityMetaModelId == e.Id)
+                            .OrderBy(p => p.Id)
+                            .Select(p => new EntityPropertyDto
+                            {
+                                PropertyId = p.Id,
+                                Name = p.PropertyName,
+                                Type = p.PropertyType,
+                                IsRequired = p.IsRequired,
+                                MaxLength = p.MaxLength,
+                                ForeignKeyEntity = p.ForeignKeyEntity,
+                                NavigationProperty = p.NavigationProperty
+                            })
+                            .ToList()
+                    })
+                    .ToList(),
+
                 Navigation = new NavigationModelDto
                 {
                     Items = navigation
@@ -150,6 +179,8 @@ namespace DoWhatta.API.Product.Runtime.Store
             public List<ProductFeature> Features { get; set; } = new();
             public List<FeaturePage> Pages { get; set; } = new();
             public List<ProductNavigation> Navigation { get; set; } = new();
+            public List<EntityMetaModel> Entities { get; set; } = new();
+            public List<EntityPropertyMetaModel> EntityProperties { get; set; } = new();
         }
 
         #endregion
