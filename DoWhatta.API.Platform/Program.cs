@@ -60,6 +60,14 @@ namespace DoWhatta.API
             builder.Services.Configure<DoWhatta.API.Studio.Publishing.Validation.PublishSettings>(
                 builder.Configuration.GetSection(DoWhatta.API.Studio.Publishing.Validation.PublishSettings.SectionName));
 
+            // Mobile OTP onboarding. Codes live in IDistributedCache: in-memory here; register Redis to share them across instances.
+            builder.Services.Configure<DoWhatta.API.Features.Onboarding.OnboardingSettings>(
+                builder.Configuration.GetSection(DoWhatta.API.Features.Onboarding.OnboardingSettings.SectionName));
+            builder.Services.AddDistributedMemoryCache();
+            builder.Services.AddSingleton(TimeProvider.System);
+            // Swap for an SMS provider once one is chosen.
+            builder.Services.AddScoped<DoWhatta.API.Features.Onboarding.IOtpSender, DoWhatta.API.Features.Onboarding.LoggingOtpSender>();
+
             builder.Services.AddScoped<DoWhattaCodeGenerator>();
 
             // Register License Security Service for cryptographic operations

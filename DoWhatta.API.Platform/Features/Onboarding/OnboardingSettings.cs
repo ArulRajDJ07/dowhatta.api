@@ -1,0 +1,34 @@
+namespace DoWhatta.API.Features.Onboarding
+{
+    /// <summary>"Onboarding" section of appsettings.</summary>
+    public sealed class OnboardingSettings
+    {
+        public const string SectionName = "Onboarding";
+
+        public int CodeLength { get; set; } = 6;
+
+        /// <summary>How long a sent code stays valid.</summary>
+        public int CodeLifetimeSeconds { get; set; } = 300;
+
+        /// <summary>Minimum wait before another code can be sent to the same number.</summary>
+        public int ResendAfterSeconds { get; set; } = 30;
+
+        /// <summary>Codes one number can be sent per hour.</summary>
+        public int MaxSendsPerHour { get; set; } = 5;
+
+        /// <summary>Wrong guesses allowed per code; after that a new code is needed.</summary>
+        public int MaxAttempts { get; set; } = 5;
+
+        /// <summary>
+        /// Role keys a new user may pick when signing up, e.g. FieldPartner. Any other role (Admin) can only be given
+        /// by someone already signed in. Empty: sign-up is closed and OTP only signs existing users in.
+        /// </summary>
+        public List<string> SelfRegistrationRoles { get; set; } = new();
+
+        /// <summary>
+        /// Development only: return the code in the send response, for testing without an SMS provider.
+        /// Ignored outside the Development environment.
+        /// </summary>
+        public bool ReturnCodeInResponse { get; set; }
+    }
+}
