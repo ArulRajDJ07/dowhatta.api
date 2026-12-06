@@ -1,4 +1,4 @@
-﻿using DoWhatta.Platform.DTO.Features.FeaturePage.Models;
+using DoWhatta.Platform.DTO.Features.FeaturePage.Models;
 using DoWhatta.Platform.DTO.Features.Products.Models;
 using DoWhatta.Platform.DTO.Model;
 using System;
@@ -19,6 +19,7 @@ namespace DoWhatta.Platform.DTO.Features.ProductFeatures.Models
         public string? Description { get; set; }
         public string? FeatureType { get; set; }
         public string? DefaultValue { get; set; }
+        public string? DefaultRoute { get; set; }
         public int DefaultPageId { get; set; }
         public string? WorkflowJson { get; set; }
         public bool IsCustomizable { get; set; } = false;
