@@ -62,6 +62,8 @@ namespace DoWhatta.Platform.DTO.Runtime.Models
         [JsonPropertyName("id")] public long Id { get; set; }
         [JsonPropertyName("parentId")] public long? ParentId { get; set; }
         [JsonPropertyName("type")] public string Type { get; set; } = "Menu";
+        /// <summary>"Portal", "Mobile" or "Studio". Null in snapshots published before this field existed.</summary>
+        [JsonPropertyName("platform")] public string? Platform { get; set; }
         [JsonPropertyName("name")] public string Name { get; set; } = default!;
         [JsonPropertyName("icon")] public string? Icon { get; set; }
         [JsonPropertyName("route")] public string? Route { get; set; }

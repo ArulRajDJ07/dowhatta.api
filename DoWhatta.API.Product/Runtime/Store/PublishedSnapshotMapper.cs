@@ -88,7 +88,7 @@ namespace DoWhatta.API.Product.Runtime.Store
                 IsImmutable = true,
                 RoutingPolicy = new RoutingPolicyDto(),
                 Roles = new List<RoleDto>(),
-                LandingRoute = null,
+                LandingRoute = string.IsNullOrWhiteSpace(payload.Product?.LandingRoute) ? null : payload.Product!.LandingRoute,
 
                 Features = features.Select(f => new FeatureDto
                 {
@@ -104,8 +104,10 @@ namespace DoWhatta.API.Product.Runtime.Store
                             PageId = p.Id,
                             Key = pageKeys[p.Id],
                             Name = p.PageTitle ?? pageKeys[p.Id],
+                            // Linked menu route, then the feature's default route, then the page slug.
                             Route = pageRoutes.GetValueOrDefault(p.Id)
-                                    ?? (f.DefaultPageId == p.Id ? f.DefaultRoute : null)
+                                    ?? (f.DefaultPageId == p.Id && !string.IsNullOrWhiteSpace(f.DefaultRoute) ? f.DefaultRoute : null)
+                                    ?? p.Slug
                                     ?? string.Empty
                         })
                         .ToList()
@@ -149,6 +151,7 @@ namespace DoWhatta.API.Product.Runtime.Store
                             Id = n.Id,
                             ParentId = n.ParentId,
                             Type = n.NavigationType.ToString(),
+                            Platform = n.Platform.ToString(),
                             Name = n.Name,
                             Icon = n.Icon,
                             Route = n.Route,

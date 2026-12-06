@@ -3,5 +3,5 @@ using MediatR;
 
 namespace DoWhatta.API.Product.Runtime.Query
 {
-    public sealed record BuildApplicationRuntimeContextQuery(long? OrganizationId, long? ProductId) : IRequest<ApplicationRuntimeContextDto>;
+    public sealed record BuildApplicationRuntimeContextQuery(long? OrganizationId, long? ProductId, string? Platform = null) : IRequest<ApplicationRuntimeContextDto>;
 }

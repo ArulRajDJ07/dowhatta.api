@@ -24,7 +24,7 @@ namespace DoWhatta.API.Product.Runtime.Query
         #region Handle
 
         public Task<ApplicationRuntimeContextDto> Handle(BuildApplicationRuntimeContextQuery request, CancellationToken cancellationToken) =>
-            _runtime.BuildRuntimeContext(request.OrganizationId, request.ProductId, cancellationToken);
+            _runtime.BuildRuntimeContext(request.OrganizationId, request.ProductId, request.Platform, cancellationToken);
 
         #endregion
     }
