@@ -60,10 +60,16 @@ namespace DoWhatta.Platform.Data.Base
                     e.State == EntityState.Modified ||
                     e.State == EntityState.Deleted);
 
+            var now = DateTimeOffset.UtcNow;
             foreach (var entry in entries)
             {
-                entry.Property(DatabaseConstants.ModifiedAt)
-                     .CurrentValue = DateTimeOffset.UtcNow;
+                if (entry.Metadata.FindProperty(DatabaseConstants.ModifiedAt) is not null)
+                    entry.Property(DatabaseConstants.ModifiedAt).CurrentValue = now;
+
+                // CreatedAt is set once, on insert.
+                if (entry.State == EntityState.Added && entry.Metadata.FindProperty(DatabaseConstants.CreatedAt) is not null
+                    && entry.Property(DatabaseConstants.CreatedAt).CurrentValue is null)
+                    entry.Property(DatabaseConstants.CreatedAt).CurrentValue = now;
             }
         }
     }

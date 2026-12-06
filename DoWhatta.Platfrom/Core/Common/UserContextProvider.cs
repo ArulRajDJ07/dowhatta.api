@@ -1,15 +1,13 @@
-﻿using DoWhatta.Platform.Core.Authentication.JWT;
-using Microsoft.AspNetCore.Http;
+﻿using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Primitives;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Net.Http.Headers;
 using System.Security.Claims;
 
 namespace DoWhatta.Platform.Core.Common
 {
-    public class UserContextProvider(IHttpContextAccessor contextAccessor, IJwtTokenService tokenService) : IUserContextProvider
+    public class UserContextProvider(IHttpContextAccessor contextAccessor) : IUserContextProvider
     {       
 
         public Dictionary<string, StringValues> Headers
@@ -21,22 +19,19 @@ namespace DoWhatta.Platform.Core.Common
 
         public string? CorrelationId => contextAccessor.HttpContext?.TraceIdentifier;
 
+        /// <summary>
+        /// The signed-in caller, from the authenticated principal (the token the JWT middleware already validated).
+        /// The user id is the NameIdentifier claim the Platform login issues; null when the request is anonymous.
+        /// </summary>
         public UserIdentity? GetUserIdentity()
         {
-            var headers = contextAccessor.HttpContext?.Request.Headers;
-            if (headers is null || !headers.TryGetValue("Authorization", out var tokenStringValues))
+            var principal = contextAccessor.HttpContext?.User;
+            if (principal?.Identity?.IsAuthenticated != true) return null;
+
+            if (!int.TryParse(principal.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId))
                 return null;
 
-            if (!AuthenticationHeaderValue.TryParse(tokenStringValues, out var authHeader) || string.IsNullOrWhiteSpace(authHeader.Parameter))
-                return null;
-
-            var principalClaims = tokenService.GetPrincipalFromExpiredToken(authHeader.Parameter)?.Claims;
-            if (principalClaims == null) return null;
-
-            var userEmail = principalClaims.FirstOrDefault(t => t.Type == ClaimTypes.NameIdentifier)?.Value;
-            if (!int.TryParse(principalClaims.FirstOrDefault(t => t.Type == ClaimTypes.GivenName)?.Value, out var userId))
-                return null;
-
+            var userEmail = principal.FindFirst(ClaimTypes.Email)?.Value;
             return new UserIdentity(userId, userEmail);
         }
     }

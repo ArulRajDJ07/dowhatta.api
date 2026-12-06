@@ -9,6 +9,7 @@ namespace DoWhatta.Platform.Data.Common
     public static  class DatabaseConstants
     {
         public const string ModifiedAt = "ModifiedAt";
-        public const string ModifiedBy = "ModifiedBy"; 
+        public const string ModifiedBy = "ModifiedBy";
+        public const string CreatedAt = "CreatedAt";
     }
 }
