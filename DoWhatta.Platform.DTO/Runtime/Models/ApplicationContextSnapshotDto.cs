@@ -40,6 +40,8 @@ namespace DoWhatta.Platform.DTO.Runtime.Models
         [JsonPropertyName("key")] public string Key { get; set; } = default!;
         [JsonPropertyName("name")] public string Name { get; set; } = default!;
         [JsonPropertyName("isEnabled")] public bool IsEnabled { get; set; } = true;
+        /// <summary>Roles given the whole feature. Empty: no role is attached at feature level.</summary>
+        [JsonPropertyName("allowedRoles")] public List<string> AllowedRoles { get; set; } = new();
 
         [JsonPropertyName("pages")] public List<PageDto> Pages { get; set; } = new();
     }
@@ -50,6 +52,8 @@ namespace DoWhatta.Platform.DTO.Runtime.Models
         [JsonPropertyName("key")] public string Key { get; set; } = default!;
         [JsonPropertyName("name")] public string Name { get; set; } = default!;
         [JsonPropertyName("route")] public string Route { get; set; } = default!;
+        /// <summary>Roles that may open the page, directly or through its feature. Empty: open to every signed-in user.</summary>
+        [JsonPropertyName("allowedRoles")] public List<string> AllowedRoles { get; set; } = new();
         [JsonPropertyName("sections")] public List<SectionDto> Sections { get; set; } = new();
     }
 
