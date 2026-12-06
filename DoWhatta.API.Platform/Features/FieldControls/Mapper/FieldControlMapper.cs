@@ -8,7 +8,8 @@
         {
             public FieldControlMapper()
             {
-                CreateMap<AddFieldControlRequest, FieldControl>();
+                CreateMap<AddFieldControlRequest, FieldControl>()
+                    .ForMember(d => d.Icon, o => o.Condition(s => s.Icon != null)); // keep the current icon when none is sent
                 CreateMap<FieldControl, FieldControlResponse>();
             }
         }

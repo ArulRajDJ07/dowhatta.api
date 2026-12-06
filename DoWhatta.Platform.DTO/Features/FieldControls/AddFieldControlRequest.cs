@@ -8,6 +8,9 @@ namespace DoWhatta.Platform.DTO.Features.FieldControls.Models
         [Required]
         public string Name { get; set; }
 
+        /// <summary>Optional: empty on create when not given; unchanged on update when not given.</summary>
+        public string? Icon { get; set; }
+
         [Required]
         public int Type { get; set; }
 

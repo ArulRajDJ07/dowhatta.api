@@ -822,9 +822,11 @@ namespace DoWhatta.API.Platform.Migrations
 
             modelBuilder.Entity("DoWhatta.Platform.Entities.Webhooks", b =>
                 {
-                    b.Property<Guid>("Id")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<string>("CallbackUrl")
                         .IsRequired()
