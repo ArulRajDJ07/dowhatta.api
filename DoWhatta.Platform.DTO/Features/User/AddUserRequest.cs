@@ -14,7 +14,8 @@ namespace DoWhatta.Platform.DTO.Features.User.Models
         public string UserName { get; set; }
         public int RoleId { get; set; }
         public long PhoneNumber { get; set; }
-        public string Password { get; set; }
+        /// <summary>Required on create; on update, leave empty to keep the current password.</summary>
+        public string? Password { get; set; }
         public string Verifcation { get; set; }
         public bool IsActive { get; set; }
     }
