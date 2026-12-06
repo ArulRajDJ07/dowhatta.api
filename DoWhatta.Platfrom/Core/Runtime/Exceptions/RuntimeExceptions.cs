@@ -16,6 +16,14 @@ namespace DoWhatta.Platform.Core.Runtime.Exceptions
         private SnapshotValidationException(SerializationInfo info, StreamingContext context) : base(info, context) { }
     }
 
+    /// <summary>The user's roles open nothing on the asked platform (403).</summary>
+    [Serializable]
+    public sealed class RuntimeAccessDeniedException : Exception
+    {
+        public RuntimeAccessDeniedException(string message) : base(message) { }
+        private RuntimeAccessDeniedException(SerializationInfo info, StreamingContext context) : base(info, context) { }
+    }
+
     [Serializable]
     public sealed class RuntimePolicyViolationException : Exception
     {

@@ -106,7 +106,17 @@ namespace DoWhatta.Platform.Core.Runtime.Services
 
             #region 9 Landing Resolution
 
-            var landing = ResolveLanding(snapshot, navItems, platform);
+            string landing;
+            try
+            {
+                landing = ResolveLanding(snapshot, navItems, platform);
+            }
+            catch (SnapshotValidationException) when (access.Enforced && navItems.Count == 0)
+            {
+                // The platform has menus, but none the user's roles may open, and there is no entry screen to show.
+                throw new RuntimeAccessDeniedException(
+                    $"Your role ({(roleKeys.Count == 0 ? "none" : string.Join(", ", roleKeys))}) has no pages on {(string.IsNullOrWhiteSpace(platform) ? "this product" : platform)}.");
+            }
 
             #endregion
 
@@ -209,6 +219,8 @@ namespace DoWhatta.Platform.Core.Runtime.Services
         private sealed class RoleAccess
         {
             private readonly bool _enforced;
+
+            public bool Enforced => _enforced;
             private readonly HashSet<string> _userRoles;
             private readonly Dictionary<string, PageDto> _pages;
             private readonly Dictionary<string, FeatureDto> _features;
