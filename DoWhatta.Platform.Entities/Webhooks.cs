@@ -4,8 +4,10 @@
 
     namespace DoWhatta.Platform.Entities
     {
-        public class Webhooks : BaseEntity
+        public class Webhooks : BaseEntity, ISoftDeletable
         {
+            public bool IsDeleted { get; set; }
+
 
     [Required]
         public Guid Id { get; set; }

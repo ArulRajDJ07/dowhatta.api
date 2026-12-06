@@ -12,6 +12,34 @@ namespace DoWhatta.API.Platform.Migrations
         {
             migrationBuilder.AddColumn<bool>(
                 name: "IsDeleted",
+                table: "WorkflowSteps",
+                type: "bit",
+                nullable: false,
+                defaultValue: false);
+
+            migrationBuilder.AddColumn<bool>(
+                name: "IsDeleted",
+                table: "WorkflowHistory",
+                type: "bit",
+                nullable: false,
+                defaultValue: false);
+
+            migrationBuilder.AddColumn<bool>(
+                name: "IsDeleted",
+                table: "Workflow",
+                type: "bit",
+                nullable: false,
+                defaultValue: false);
+
+            migrationBuilder.AddColumn<bool>(
+                name: "IsDeleted",
+                table: "Webhooks",
+                type: "bit",
+                nullable: false,
+                defaultValue: false);
+
+            migrationBuilder.AddColumn<bool>(
+                name: "IsDeleted",
                 table: "ProductNavigation",
                 type: "bit",
                 nullable: false,
@@ -47,6 +75,20 @@ namespace DoWhatta.API.Platform.Migrations
 
             migrationBuilder.AddColumn<bool>(
                 name: "IsDeleted",
+                table: "Organization",
+                type: "bit",
+                nullable: false,
+                defaultValue: false);
+
+            migrationBuilder.AddColumn<bool>(
+                name: "IsDeleted",
+                table: "FieldControl",
+                type: "bit",
+                nullable: false,
+                defaultValue: false);
+
+            migrationBuilder.AddColumn<bool>(
+                name: "IsDeleted",
                 table: "FeaturePage",
                 type: "bit",
                 nullable: false,
@@ -56,6 +98,22 @@ namespace DoWhatta.API.Platform.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.DropColumn(
+                name: "IsDeleted",
+                table: "WorkflowSteps");
+
+            migrationBuilder.DropColumn(
+                name: "IsDeleted",
+                table: "WorkflowHistory");
+
+            migrationBuilder.DropColumn(
+                name: "IsDeleted",
+                table: "Workflow");
+
+            migrationBuilder.DropColumn(
+                name: "IsDeleted",
+                table: "Webhooks");
+
             migrationBuilder.DropColumn(
                 name: "IsDeleted",
                 table: "ProductNavigation");
@@ -75,6 +133,14 @@ namespace DoWhatta.API.Platform.Migrations
             migrationBuilder.DropColumn(
                 name: "IsDeleted",
                 table: "PageField");
+
+            migrationBuilder.DropColumn(
+                name: "IsDeleted",
+                table: "Organization");
+
+            migrationBuilder.DropColumn(
+                name: "IsDeleted",
+                table: "FieldControl");
 
             migrationBuilder.DropColumn(
                 name: "IsDeleted",
