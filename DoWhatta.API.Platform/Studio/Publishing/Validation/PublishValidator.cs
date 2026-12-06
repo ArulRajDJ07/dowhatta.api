@@ -1,0 +1,146 @@
+using System.Text.Json;
+using DoWhatta.API.Studio.Publishing.Models;
+using DoWhatta.Platform.Core.DependencyInjection;
+using DoWhatta.Platform.Entities;
+
+namespace DoWhatta.API.Studio.Publishing.Validation
+{
+    public interface IPublishValidator
+    {
+        PublishValidationResult Validate(int productId, ApplicationContextSnapshotPayload payload);
+    }
+
+    /// <summary>
+    /// Checks a built publish payload before it is stored. Only rows the runtime uses are checked:
+    /// active features, active pages of those features, active sections, and active menus. Page routes are
+    /// resolved the way the runtime resolves them (linked menu route, then the feature's default route, then the slug).
+    /// </summary>
+    public sealed class PublishValidator : IPublishValidator, IscopedService
+    {
+        public PublishValidationResult Validate(int productId, ApplicationContextSnapshotPayload payload)
+        {
+            var result = new PublishValidationResult { ProductId = productId };
+            void Error(string code, string path, string message) => result.Errors.Add(new(code, path, message));
+            void Warn(string code, string path, string message) => result.Warnings.Add(new(code, path, message));
+
+            var product = payload.Product;
+            if (product is null)
+            {
+                Error("PRODUCT_NOT_FOUND", $"product:{productId}", "The product does not exist or was deleted.");
+                return result;
+            }
+
+            var features = payload.Features.Where(f => f.IsActive).ToList();
+            var featureIds = features.Select(f => f.Id).ToHashSet();
+            var pages = payload.Pages.Where(p => p.IsActive && featureIds.Contains(p.ProductFeatureId)).ToList();
+            var pageById = pages.ToDictionary(p => p.Id);
+            var allPageIds = payload.Pages.Select(p => p.Id).ToHashSet();
+            var sections = payload.Sections.Where(s => s.IsActive && pageById.ContainsKey(s.FeaturePageId)).ToList();
+            var sectionIds = sections.Select(s => s.Id).ToHashSet();
+            var fields = payload.Fields.Where(f => sectionIds.Contains(f.PageSectionId)).ToList();
+            var menus = payload.Navigation.Where(n => n.IsActive).ToList();
+            var menuIds = payload.Navigation.Select(n => n.Id).ToHashSet();
+
+            // Product
+            if (features.Count == 0)
+                Error("NO_FEATURES", $"product:{product.Id}", "The product has no active features.");
+            CheckJson(product.WorkflowJson, "WorkflowJson", $"product:{product.Id}", Error);
+
+            // Features
+            foreach (var f in features)
+            {
+                var path = $"feature:{f.Id}";
+                if (string.IsNullOrWhiteSpace(f.FeatureCode))
+                    Warn("FEATURE_CODE_MISSING", path, $"Feature '{f.FeatureName}' has no code; the runtime uses 'feature-{f.Id}' as its key.");
+                if (f.DefaultPageId > 0 && !pageById.ContainsKey(f.DefaultPageId))
+                    Error("DEFAULT_PAGE_INVALID", path, $"Feature '{f.FeatureName}' has default page {f.DefaultPageId}, which is not an active page of this feature's product.");
+                else if (f.DefaultPageId > 0 && pageById[f.DefaultPageId].ProductFeatureId != f.Id)
+                    Error("DEFAULT_PAGE_INVALID", path, $"Feature '{f.FeatureName}' has default page {f.DefaultPageId}, which belongs to another feature.");
+                CheckJson(f.WorkflowJson, "WorkflowJson", path, Error);
+            }
+            foreach (var dup in features.Where(f => !string.IsNullOrWhiteSpace(f.FeatureCode))
+                         .GroupBy(f => f.FeatureCode!.Trim(), StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
+                Error("FEATURE_CODE_DUPLICATE", string.Join(",", dup.Select(f => $"feature:{f.Id}")), $"Feature code '{dup.Key}' is used by {dup.Count()} features.");
+
+            // Pages and their resolved routes
+            var menuRouteByPage = menus
+                .Where(n => n.FeaturePageId.HasValue && !string.IsNullOrWhiteSpace(n.Route))
+                .GroupBy(n => n.FeaturePageId!.Value)
+                .ToDictionary(g => g.Key, g => g.OrderBy(n => n.DisplayOrder).First().Route!);
+            var featureById = features.ToDictionary(f => f.Id);
+            var routeByPage = new Dictionary<int, string>();
+            foreach (var p in pages)
+            {
+                var f = featureById[p.ProductFeatureId];
+                var route = menuRouteByPage.GetValueOrDefault(p.Id)
+                            ?? (f.DefaultPageId == p.Id && !string.IsNullOrWhiteSpace(f.DefaultRoute) ? f.DefaultRoute : null)
+                            ?? p.Slug;
+                var path = $"page:{p.Id}";
+                if (string.IsNullOrWhiteSpace(route))
+                    Warn("PAGE_ROUTE_MISSING", path, $"Page '{p.PageTitle}' has no route: no menu links to it, it is not its feature's default page with a route, and it has no slug.");
+                else
+                    routeByPage[p.Id] = Normalize(route);
+                CheckJson(p.SaveConfigJson, "SaveConfigJson", path, Error);
+                CheckJson(p.WorkflowJson, "WorkflowJson", path, Error);
+            }
+            foreach (var dup in routeByPage.GroupBy(kv => kv.Value, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
+                Error("PAGE_ROUTE_DUPLICATE", string.Join(",", dup.Select(kv => $"page:{kv.Key}")), $"Route '{dup.Key}' resolves to {dup.Count()} pages.");
+
+            // Sections and fields
+            foreach (var s in sections)
+            {
+                CheckJson(s.SaveConfigJson, "SaveConfigJson", $"section:{s.Id}", Error);
+                CheckJson(s.WorkflowJson, "WorkflowJson", $"section:{s.Id}", Error);
+            }
+            foreach (var fd in fields)
+            {
+                var path = $"field:{fd.Id}";
+                if (string.IsNullOrWhiteSpace(fd.EntityFieldName))
+                    Warn("FIELD_BINDING_MISSING", path, $"Field '{fd.FieldName}' has no EntityFieldName, so its value is not saved.");
+                CheckJson(fd.OptionsJson, "OptionsJson", path, Error);
+                CheckJson(fd.ValidationRulesJson, "ValidationRulesJson", path, Error);
+            }
+
+            // Menus
+            foreach (var n in menus)
+            {
+                var path = $"menu:{n.Id}";
+                if (n.ParentId.HasValue && n.ParentId.Value != 0 && !menuIds.Contains(n.ParentId.Value))
+                    Error("MENU_PARENT_INVALID", path, $"Menu '{n.Name}' has parent {n.ParentId}, which does not exist in this product.");
+                if (n.FeaturePageId.HasValue && n.FeaturePageId.Value != 0 && !pageById.ContainsKey(n.FeaturePageId.Value))
+                    Error("MENU_PAGE_INVALID", path, allPageIds.Contains(n.FeaturePageId.Value)
+                        ? $"Menu '{n.Name}' links to page {n.FeaturePageId}, which is inactive or under an inactive feature."
+                        : $"Menu '{n.Name}' links to page {n.FeaturePageId}, which does not exist in this product.");
+                if (n.ProductFeatureId.HasValue && n.ProductFeatureId.Value != 0 && !featureIds.Contains(n.ProductFeatureId.Value))
+                    Error("MENU_FEATURE_INVALID", path, $"Menu '{n.Name}' links to feature {n.ProductFeatureId}, which is not an active feature of this product.");
+                if (n.NavigationType == NavigationType.Menu)
+                {
+                    if (string.IsNullOrWhiteSpace(n.Route) && !(n.FeaturePageId > 0))
+                        Error("MENU_ROUTE_MISSING", path, $"Menu '{n.Name}' has no route and no page, so it leads nowhere.");
+                    else if (!(n.FeaturePageId > 0))
+                        Warn("MENU_PAGE_MISSING", path, $"Menu '{n.Name}' is not linked to a page.");
+                }
+            }
+
+            // Landing route
+            var knownRoutes = routeByPage.Values
+                .Concat(menus.Where(n => !string.IsNullOrWhiteSpace(n.Route)).Select(n => Normalize(n.Route!)))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            if (string.IsNullOrWhiteSpace(product.LandingRoute))
+                Warn("LANDING_ROUTE_MISSING", $"product:{product.Id}", "The product has no landing route; the runtime opens the first menu.");
+            else if (!knownRoutes.Contains(Normalize(product.LandingRoute)))
+                Error("LANDING_ROUTE_INVALID", $"product:{product.Id}", $"Landing route '{product.LandingRoute}' does not match any page or menu route.");
+
+            return result;
+        }
+
+        private static string Normalize(string route) => route.Trim().Trim('/');
+
+        private static void CheckJson(string? json, string column, string path, Action<string, string, string> error)
+        {
+            if (string.IsNullOrWhiteSpace(json)) return;
+            try { using var _ = JsonDocument.Parse(json); }
+            catch (JsonException ex) { error("INVALID_JSON", path, $"{column} is not valid JSON: {ex.Message}"); }
+        }
+    }
+}
