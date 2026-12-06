@@ -6,8 +6,10 @@ using System.Threading.Tasks;
 
 namespace DoWhatta.Platform.Entities
 {
-    public class PageSection : BaseEntity
+    public class PageSection : BaseEntity, ISoftDeletable
     {
+        public bool IsDeleted { get; set; }
+
         public int FeaturePageId { get; set; }
         public string PageTitle { get; set; }
         public string EntityName { get; set; }

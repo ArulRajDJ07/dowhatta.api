@@ -63,7 +63,7 @@ namespace DoWhatta.API.Controllers
         [HttpDelete("{id}")]
         public async Task<long> DeleteEntity(long id)
         {
-            return await mediator.Send(new DeleteProductFeatureCommand(id));
+            return await mediator.Send(new DeleteFeaturePageCommand(id));
         }
 
         [HttpPost("{id}/workflow-json")]

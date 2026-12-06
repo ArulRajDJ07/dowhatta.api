@@ -4,8 +4,10 @@
 
 namespace DoWhatta.Platform.Entities
 {
-    public class Event : BaseEntity
+    public class Event : BaseEntity, ISoftDeletable
     {
+        public bool IsDeleted { get; set; }
+
         [Key]
         public int Id { get; set; }
         [Required]

@@ -3,8 +3,10 @@
 
 namespace DoWhatta.Platform.Entities
 {
-    public class FieldPartner : BaseEntity
+    public class FieldPartner : BaseEntity, ISoftDeletable
     {
+        public bool IsDeleted { get; set; }
+
         [Key]
         public int Id { get; set; }
 

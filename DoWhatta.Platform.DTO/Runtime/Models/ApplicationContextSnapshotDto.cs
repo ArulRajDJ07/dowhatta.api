@@ -50,6 +50,47 @@ namespace DoWhatta.Platform.DTO.Runtime.Models
         [JsonPropertyName("key")] public string Key { get; set; } = default!;
         [JsonPropertyName("name")] public string Name { get; set; } = default!;
         [JsonPropertyName("route")] public string Route { get; set; } = default!;
+        [JsonPropertyName("sections")] public List<SectionDto> Sections { get; set; } = new();
+    }
+
+    public sealed class SectionDto
+    {
+        [JsonPropertyName("sectionId")] public long SectionId { get; set; }
+        [JsonPropertyName("name")] public string? Name { get; set; }
+        [JsonPropertyName("entityName")] public string? EntityName { get; set; }
+        [JsonPropertyName("description")] public string? Description { get; set; }
+        [JsonPropertyName("displayOrder")] public int DisplayOrder { get; set; }
+        [JsonPropertyName("isVisible")] public bool IsVisible { get; set; } = true;
+        [JsonPropertyName("layoutTemplate")] public int? LayoutTemplate { get; set; }
+        /// <summary>Stored SaveConfigJson, passed through as a JSON string.</summary>
+        [JsonPropertyName("saveConfigJson")] public string? SaveConfigJson { get; set; }
+        /// <summary>Stored WorkflowJson, passed through as a JSON string.</summary>
+        [JsonPropertyName("workflowJson")] public string? WorkflowJson { get; set; }
+        [JsonPropertyName("fields")] public List<FieldDto> Fields { get; set; } = new();
+    }
+
+    public sealed class FieldDto
+    {
+        [JsonPropertyName("fieldId")] public long FieldId { get; set; }
+        [JsonPropertyName("name")] public string? Name { get; set; }
+        [JsonPropertyName("entityFieldName")] public string? EntityFieldName { get; set; }
+        /// <summary>PageFieldType name, e.g. "TextBox" or "Dropdown".</summary>
+        [JsonPropertyName("fieldType")] public string? FieldType { get; set; }
+        [JsonPropertyName("placeholder")] public string? Placeholder { get; set; }
+        [JsonPropertyName("tooltip")] public string? Tooltip { get; set; }
+        [JsonPropertyName("value")] public string? Value { get; set; }
+        [JsonPropertyName("displayOrder")] public int DisplayOrder { get; set; }
+        [JsonPropertyName("row")] public int? Row { get; set; }
+        [JsonPropertyName("width")] public int? Width { get; set; }
+        [JsonPropertyName("isRequired")] public bool IsRequired { get; set; }
+        [JsonPropertyName("isVisible")] public bool IsVisible { get; set; } = true;
+        [JsonPropertyName("isReadOnly")] public bool IsReadOnly { get; set; }
+        [JsonPropertyName("isActive")] public bool IsActive { get; set; }
+        [JsonPropertyName("cssClass")] public string? CssClass { get; set; }
+        [JsonPropertyName("style")] public string? Style { get; set; }
+        [JsonPropertyName("optionsJson")] public string? OptionsJson { get; set; }
+        [JsonPropertyName("validationRulesJson")] public string? ValidationRulesJson { get; set; }
+        [JsonPropertyName("renderConditionExpression")] public string? RenderConditionExpression { get; set; }
     }
 
     public sealed class NavigationModelDto
