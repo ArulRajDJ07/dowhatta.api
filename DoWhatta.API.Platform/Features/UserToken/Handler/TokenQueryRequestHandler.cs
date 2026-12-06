@@ -8,7 +8,7 @@ using System.Security.Claims;
 
 namespace DoWhatta.API.Features.UserToken.Handler
 {
-    public class TokenQueryRequestHandler(IUserRepository userRepository, IJwtTokenService jwtTokenService, IUserPasswordService passwords) : IRequestHandler<TokenQuery, TokenResponse>
+    public class TokenQueryRequestHandler(IUserRepository userRepository, IJwtTokenService jwtTokenService, IUserPasswordService passwords, IProductRoleRepository productRoles) : IRequestHandler<TokenQuery, TokenResponse>
     {
         private readonly IUserRepository userRepository = userRepository;
         private readonly IJwtTokenService jwtTokenService = jwtTokenService;
@@ -36,6 +36,9 @@ namespace DoWhatta.API.Features.UserToken.Handler
                     claims.Add(new(ClaimTypes.MobilePhone, request.PhoneNumber.Value.ToString()));
                 claims.Add(new(ClaimTypes.NameIdentifier, userDetail!.Id.ToString()));
                 claims.Add(new(ClaimTypes.Role, userDetail.RoleId.ToString()));
+                // RoleId points at a ProductRole: also send its key, which the runtime matches against the snapshot's roles.
+                if (userDetail.RoleId > 0 && await productRoles.FindByIdAsync(userDetail.RoleId, cancellationToken) is { } role)
+                    claims.Add(new(ClaimTypes.Role, role.RoleKey));
                 // Product API reads the organization from this claim (Runtime:OrganizationIdClaimType, default "org_id").
                 if (userDetail.OrganizationID > 0)
                     claims.Add(new("org_id", userDetail.OrganizationID.ToString()));

@@ -15,8 +15,9 @@ namespace DoWhatta.API.Product.Runtime.Store
     /// <item>the Studio publish payload (product, features, pages, sections, fields, navigation list, entities, entityProperties), mapped here;</item>
     /// <item>the runtime format itself (has <c>routingPolicy</c>), deserialized as is.</item>
     /// </list>
-    /// The publish payload carries no roles, so <see cref="ApplicationContextSnapshotDto.Roles"/> stays empty and the
-    /// routing policy keeps its runtime defaults.
+    /// Roles come from the payload's roles and role access (see <see cref="MapRoles"/>); payloads published before
+    /// roles existed have none, so <see cref="ApplicationContextSnapshotDto.Roles"/> stays empty and nothing is
+    /// filtered by role. The routing policy keeps its runtime defaults.
     /// </remarks>
     public static class PublishedSnapshotMapper
     {
@@ -73,6 +74,16 @@ namespace DoWhatta.API.Product.Runtime.Store
             var featureKeys = features.ToDictionary(f => f.Id, FeatureKey);
             var pageKeys = pages.ToDictionary(p => p.Id, PageKey);
 
+            // Role keys attached to each feature (whole feature) and each page (directly or through its feature).
+            var roleKeyById = payload.Roles.ToDictionary(r => r.Id, r => r.RoleKey);
+            var access = payload.RoleAccess.Where(a => roleKeyById.ContainsKey(a.ProductRoleId)).ToList();
+            var featureRoles = access.Where(a => a.FeaturePageId is null)
+                .ToLookup(a => a.ProductFeatureId, a => roleKeyById[a.ProductRoleId]);
+            var pageOnlyRoles = access.Where(a => a.FeaturePageId.HasValue)
+                .ToLookup(a => a.FeaturePageId!.Value, a => roleKeyById[a.ProductRoleId]);
+            List<string> PageRoles(FeaturePage p) => featureRoles[p.ProductFeatureId].Concat(pageOnlyRoles[p.Id])
+                .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(k => k, StringComparer.OrdinalIgnoreCase).ToList();
+
             // First navigation route that points at a page, used as that page's route.
             var pageRoutes = navigation
                 .Where(n => n.FeaturePageId.HasValue && !string.IsNullOrWhiteSpace(n.Route))
@@ -87,7 +98,7 @@ namespace DoWhatta.API.Product.Runtime.Store
                 ProductShortCode = payload.Product?.ShortCode,
                 IsImmutable = true,
                 RoutingPolicy = new RoutingPolicyDto(),
-                Roles = new List<RoleDto>(),
+                Roles = MapRoles(payload, featureKeys, pageKeys),
                 LandingRoute = string.IsNullOrWhiteSpace(payload.Product?.LandingRoute) ? null : payload.Product!.LandingRoute,
 
                 Features = features.Select(f => new FeatureDto
@@ -96,6 +107,7 @@ namespace DoWhatta.API.Product.Runtime.Store
                     Key = featureKeys[f.Id],
                     Name = f.FeatureName ?? featureKeys[f.Id],
                     IsEnabled = f.IsActive,
+                    AllowedRoles = featureRoles[f.Id].Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(k => k, StringComparer.OrdinalIgnoreCase).ToList(),
                     Pages = pages
                         .Where(p => p.ProductFeatureId == f.Id && p.IsActive)
                         .OrderBy(p => p.DisplayOrder).ThenBy(p => p.Id)
@@ -109,6 +121,7 @@ namespace DoWhatta.API.Product.Runtime.Store
                                     ?? (f.DefaultPageId == p.Id && !string.IsNullOrWhiteSpace(f.DefaultRoute) ? f.DefaultRoute : null)
                                     ?? p.Slug
                                     ?? string.Empty,
+                            AllowedRoles = PageRoles(p),
                             Sections = MapSections(payload, p.Id)
                         })
                         .ToList()
@@ -213,6 +226,47 @@ namespace DoWhatta.API.Product.Runtime.Store
                 })
                 .ToList();
 
+        /// <summary>
+        /// One <see cref="RoleDto"/> per role, with permission codes the runtime and the shells can check:
+        /// <c>runtime.access</c>; <c>feature.{featureKey}.view</c> for a whole feature; <c>page.{pageKey}.view</c> for
+        /// each page it may open, and <c>page.{pageKey}.edit</c> where access has CanEdit.
+        /// </summary>
+        private static List<RoleDto> MapRoles(PublishedSnapshotPayload payload, Dictionary<int, string> featureKeys, Dictionary<int, string> pageKeys)
+        {
+            var activePagesByFeature = payload.Pages.Where(p => p.IsActive).ToLookup(p => p.ProductFeatureId);
+            var accessByRole = payload.RoleAccess.ToLookup(a => a.ProductRoleId);
+
+            return payload.Roles
+                .OrderBy(r => r.DisplayOrder).ThenBy(r => r.Id)
+                .Select(r =>
+                {
+                    var perms = new List<string> { "runtime.access" };
+                    void Page(int pageId, bool edit)
+                    {
+                        if (!pageKeys.TryGetValue(pageId, out var pk)) return;
+                        perms.Add($"page.{pk}.view");
+                        if (edit) perms.Add($"page.{pk}.edit");
+                    }
+                    foreach (var a in accessByRole[r.Id])
+                    {
+                        if (!featureKeys.TryGetValue(a.ProductFeatureId, out var fk)) continue;
+                        if (a.FeaturePageId is null)
+                        {
+                            perms.Add($"feature.{fk}.view");
+                            foreach (var p in activePagesByFeature[a.ProductFeatureId]) Page(p.Id, a.CanEdit);
+                        }
+                        else Page(a.FeaturePageId.Value, a.CanEdit);
+                    }
+                    return new RoleDto
+                    {
+                        RoleKey = r.RoleKey,
+                        Name = r.Name,
+                        Permissions = perms.Distinct(StringComparer.OrdinalIgnoreCase).ToList()
+                    };
+                })
+                .ToList();
+        }
+
         private static string FeatureKey(ProductFeature f) =>
             string.IsNullOrWhiteSpace(f.FeatureCode) ? $"feature-{f.Id}" : f.FeatureCode!;
 
@@ -234,6 +288,8 @@ namespace DoWhatta.API.Product.Runtime.Store
             public List<ProductNavigation> Navigation { get; set; } = new();
             public List<EntityMetaModel> Entities { get; set; } = new();
             public List<EntityPropertyMetaModel> EntityProperties { get; set; } = new();
+            public List<ProductRole> Roles { get; set; } = new();
+            public List<ProductRoleAccess> RoleAccess { get; set; } = new();
         }
 
         #endregion

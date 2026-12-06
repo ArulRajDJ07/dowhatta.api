@@ -20,5 +20,11 @@ namespace DoWhatta.API.Studio.Publishing.Models
         public List<EntityMetaModel> Entities { get; set; } = new();
 
         public List<EntityPropertyMetaModel> EntityProperties { get; set; } = new();
+
+        /// <summary>Product roles. Absent from payloads published before roles existed.</summary>
+        public List<ProductRole> Roles { get; set; } = new();
+
+        /// <summary>Features and pages each role may open.</summary>
+        public List<ProductRoleAccess> RoleAccess { get; set; } = new();
     }
 }

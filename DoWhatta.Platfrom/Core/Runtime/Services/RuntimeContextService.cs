@@ -80,8 +80,11 @@ namespace DoWhatta.Platform.Core.Runtime.Services
 
             #region 7 Feature Activation
 
+            var access = RoleAccess.For(snapshot, roleKeys);
+
             var enabledFeatureKeys = snapshot.Features
                 .Where(f => f.IsEnabled)
+                .Where(access.CanSeeFeature)
                 .Select(f => f.Key)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToList();
@@ -92,6 +95,7 @@ namespace DoWhatta.Platform.Core.Runtime.Services
 
             var navItems = snapshot.Navigation.Items
                 .Where(i => i.IsVisible)
+                .Where(access.CanSeeMenu)
                 .Where(i => string.IsNullOrWhiteSpace(platform)
                             || string.IsNullOrWhiteSpace(i.Platform)
                             || string.Equals(i.Platform, platform, StringComparison.OrdinalIgnoreCase))
@@ -102,7 +106,17 @@ namespace DoWhatta.Platform.Core.Runtime.Services
 
             #region 9 Landing Resolution
 
-            var landing = ResolveLanding(snapshot, navItems, platform);
+            string landing;
+            try
+            {
+                landing = ResolveLanding(snapshot, navItems, platform);
+            }
+            catch (SnapshotValidationException) when (access.Enforced && navItems.Count == 0)
+            {
+                // The platform has menus, but none the user's roles may open, and there is no entry screen to show.
+                throw new RuntimeAccessDeniedException(
+                    $"Your role ({(roleKeys.Count == 0 ? "none" : string.Join(", ", roleKeys))}) has no pages on {(string.IsNullOrWhiteSpace(platform) ? "this product" : platform)}.");
+            }
 
             #endregion
 
@@ -195,6 +209,57 @@ namespace DoWhatta.Platform.Core.Runtime.Services
             }
 
             return perms;
+        }
+
+        /// <summary>
+        /// What the signed-in user's roles may open. A snapshot without roles (published before roles existed, or a
+        /// product that defines none) filters nothing. Otherwise a page with no allowed roles is open to everyone,
+        /// and a page with allowed roles only to users holding one of them.
+        /// </summary>
+        private sealed class RoleAccess
+        {
+            private readonly bool _enforced;
+
+            public bool Enforced => _enforced;
+            private readonly HashSet<string> _userRoles;
+            private readonly Dictionary<string, PageDto> _pages;
+            private readonly Dictionary<string, FeatureDto> _features;
+
+            private RoleAccess(ApplicationContextSnapshotDto snapshot, IReadOnlyCollection<string> roleKeys)
+            {
+                _enforced = snapshot.Roles.Count > 0;
+                _userRoles = new HashSet<string>(roleKeys, StringComparer.OrdinalIgnoreCase);
+                _features = snapshot.Features
+                    .GroupBy(f => f.Key, StringComparer.OrdinalIgnoreCase)
+                    .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+                _pages = snapshot.Features.SelectMany(f => f.Pages)
+                    .GroupBy(p => p.Key, StringComparer.OrdinalIgnoreCase)
+                    .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+            }
+
+            public static RoleAccess For(ApplicationContextSnapshotDto snapshot, IReadOnlyCollection<string> roleKeys) => new(snapshot, roleKeys);
+
+            private bool Allowed(List<string> allowedRoles) =>
+                !_enforced || allowedRoles.Count == 0 || allowedRoles.Any(_userRoles.Contains);
+
+            public bool CanSeePage(PageDto page) => Allowed(page.AllowedRoles);
+
+            /// <summary>Visible when the user holds the whole feature, or may open at least one of its pages.</summary>
+            public bool CanSeeFeature(FeatureDto feature)
+            {
+                if (!_enforced) return true;
+                if (feature.AllowedRoles.Count > 0 && feature.AllowedRoles.Any(_userRoles.Contains)) return true;
+                return feature.Pages.Count == 0 ? feature.AllowedRoles.Count == 0 : feature.Pages.Any(CanSeePage);
+            }
+
+            /// <summary>A menu linked to a page follows that page; one linked only to a feature follows the feature.</summary>
+            public bool CanSeeMenu(NavigationItemDto item)
+            {
+                if (!_enforced) return true;
+                if (!string.IsNullOrWhiteSpace(item.PageKey) && _pages.TryGetValue(item.PageKey, out var page)) return CanSeePage(page);
+                if (!string.IsNullOrWhiteSpace(item.FeatureKey) && _features.TryGetValue(item.FeatureKey, out var feature)) return CanSeeFeature(feature);
+                return true;
+            }
         }
 
         private const string MobilePlatform = "Mobile";

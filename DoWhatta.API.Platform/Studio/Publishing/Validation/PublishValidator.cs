@@ -122,6 +122,31 @@ namespace DoWhatta.API.Studio.Publishing.Validation
                 }
             }
 
+            // Roles
+            var roleIds = payload.Roles.Select(r => r.Id).ToHashSet();
+            foreach (var dup in payload.Roles.GroupBy(r => r.RoleKey.Trim(), StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
+                Error("ROLE_KEY_DUPLICATE", string.Join(",", dup.Select(r => $"role:{r.Id}")), $"Role key '{dup.Key}' is used by {dup.Count()} roles.");
+            var allFeatureIds = payload.Features.Select(f => f.Id).ToHashSet();
+            foreach (var a in payload.RoleAccess.Where(a => roleIds.Contains(a.ProductRoleId)))
+            {
+                var path = $"role:{a.ProductRoleId}";
+                if (!allFeatureIds.Contains(a.ProductFeatureId))
+                    Error("ROLE_FEATURE_INVALID", path, $"Role access links to feature {a.ProductFeatureId}, which is not a feature of this product.");
+                else if (a.FeaturePageId.HasValue && payload.Pages.FirstOrDefault(p => p.Id == a.FeaturePageId.Value)?.ProductFeatureId != a.ProductFeatureId)
+                    Error("ROLE_PAGE_INVALID", path, $"Role access links to page {a.FeaturePageId}, which is not a page of feature {a.ProductFeatureId}.");
+            }
+            if (payload.Roles.Count > 0)
+            {
+                var accessFeatures = payload.RoleAccess.Where(a => a.FeaturePageId is null).Select(a => a.ProductFeatureId).ToHashSet();
+                var accessPages = payload.RoleAccess.Where(a => a.FeaturePageId.HasValue).Select(a => a.FeaturePageId!.Value).ToHashSet();
+                var open = pages.Where(p => !accessFeatures.Contains(p.ProductFeatureId) && !accessPages.Contains(p.Id)).ToList();
+                if (open.Count > 0)
+                    Warn("PAGES_OPEN_TO_ALL", string.Join(",", open.Select(p => $"page:{p.Id}")),
+                        $"{open.Count} page(s) have no role attached, so every signed-in user can open them: {string.Join(", ", open.Select(p => p.Slug ?? p.PageTitle))}.");
+                foreach (var r in payload.Roles.Where(r => !payload.RoleAccess.Any(a => a.ProductRoleId == r.Id)))
+                    Warn("ROLE_WITHOUT_ACCESS", $"role:{r.Id}", $"Role '{r.RoleKey}' is not attached to any feature or page.");
+            }
+
             // Landing route
             var knownRoutes = routeByPage.Values
                 .Concat(menus.Where(n => !string.IsNullOrWhiteSpace(n.Route)).Select(n => Normalize(n.Route!)))

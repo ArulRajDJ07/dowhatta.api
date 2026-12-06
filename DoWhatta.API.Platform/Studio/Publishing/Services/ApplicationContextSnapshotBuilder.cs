@@ -13,7 +13,8 @@ namespace DoWhatta.API.Studio.Publishing.Services
         IPageFieldRepository pageFieldRepository,
         IProductNavigationRepository productNavigationRepository,
         IEntityMetaModelRepository entityMetaModelRepository,
-        IEntityPropertyMetaModelRepository entityPropertyMetaModelRepository)
+        IEntityPropertyMetaModelRepository entityPropertyMetaModelRepository,
+        IProductRoleRepository productRoleRepository)
         : IApplicationContextSnapshotBuilder, IscopedService
     {
         #region Build
@@ -54,6 +55,10 @@ namespace DoWhatta.API.Studio.Publishing.Services
                 .OrderBy(x => x.EntityMetaModelId)
                 .ThenBy(x => x.Id)
                 .ToList();
+
+            // Roles and what each may open
+            payload.Roles = await productRoleRepository.ListByProduct(productId, cancellationToken);
+            payload.RoleAccess = await productRoleRepository.ListAccess(payload.Roles.Select(r => r.Id).ToList(), cancellationToken);
 
             return payload;
         }
