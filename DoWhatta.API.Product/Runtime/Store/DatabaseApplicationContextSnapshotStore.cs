@@ -43,35 +43,48 @@ namespace DoWhatta.API.Product.Runtime.Store
 
         #region API
 
+        /// <summary>
+        /// The snapshot this organization runs: its pinned version when it has a pin for the product, otherwise the
+        /// product's active version, and that only for the organization that owns the product.
+        /// </summary>
         public async Task<ApplicationContextSnapshotDto?> GetActiveSnapshot(long organizationId, long productId, CancellationToken ct)
         {
             if (productId <= 0 || productId > int.MaxValue) return null;
+            if (organizationId <= 0 || organizationId > int.MaxValue) return null;
 
-            var key = $"active:{productId}";
-            if (!TryGetFromCache(key, out var snapshot))
+            var key = $"active:{organizationId}:{productId}";
+            if (TryGetFromCache(key, out var cached)) return cached;
+
+            using var scope = _scopeFactory.CreateScope();
+            var repository = scope.ServiceProvider.GetRequiredService<IApplicationContextSnapshotRepository>();
+
+            // 1. A pin decides, whoever owns the product.
+            var pinned = await repository.GetPinned((int)organizationId, (int)productId);
+            if (pinned is not null)
             {
-                using var scope = _scopeFactory.CreateScope();
-                var repository = scope.ServiceProvider.GetRequiredService<IApplicationContextSnapshotRepository>();
-
-                var row = await repository.GetActiveByProductId((int)productId);
-                if (row is null) return null;
-
-                snapshot = TryMap(row);
-                if (snapshot is null) return null;
-
-                SetCache(key, snapshot);
-                SetCache($"id:{snapshot.SnapshotId}", snapshot);
+                var pinnedDto = TryMap(pinned);
+                if (pinnedDto is null) return null;
+                SetCache(key, pinnedDto);
+                return pinnedDto;
             }
 
-            // A snapshot belongs to the organization that owns the product; never serve it to another one.
-            if (snapshot!.OrganizationId != organizationId)
+            // 2. No pin: the active version, for the owning organization only.
+            var row = await repository.GetActiveByProductId((int)productId);
+            if (row is null) return null;
+
+            var snapshot = TryMap(row);
+            if (snapshot is null) return null;
+
+            if (snapshot.OrganizationId != organizationId)
             {
                 _logger.LogWarning(
-                    "Active snapshot {SnapshotId} for product {ProductId} belongs to organization {OwnerOrganizationId}, not {OrganizationId}.",
+                    "Active snapshot {SnapshotId} for product {ProductId} belongs to organization {OwnerOrganizationId}, and organization {OrganizationId} has no pin.",
                     snapshot.SnapshotId, productId, snapshot.OrganizationId, organizationId);
                 return null;
             }
 
+            SetCache(key, snapshot);
+            SetCache($"id:{snapshot.SnapshotId}", snapshot);
             return snapshot;
         }
 

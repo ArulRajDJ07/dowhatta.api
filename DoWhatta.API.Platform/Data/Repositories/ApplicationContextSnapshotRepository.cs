@@ -57,5 +57,33 @@ namespace DoWhatta.API.Data.Repositories
         }
 
         #endregion
+
+        #region Versions
+
+        public Task<List<ApplicationContextSnapshot>> ListVersions(int productId) =>
+            DbSet.AsNoTracking()
+                .Where(x => x.ProductId == productId)
+                .OrderByDescending(x => x.Version)
+                .Select(x => new ApplicationContextSnapshot
+                {
+                    Id = x.Id,
+                    ProductId = x.ProductId,
+                    Version = x.Version,
+                    IsActive = x.IsActive,
+                    PublishedAt = x.PublishedAt
+                })
+                .ToListAsync();
+
+        public Task<ApplicationContextSnapshot?> GetByVersion(int productId, int version) =>
+            DbSet.AsNoTracking().FirstOrDefaultAsync(x => x.ProductId == productId && x.Version == version);
+
+        public async Task Activate(int productId, int version)
+        {
+            var rows = await DbSet.Where(x => x.ProductId == productId && (x.IsActive || x.Version == version)).ToListAsync();
+            foreach (var row in rows) row.IsActive = row.Version == version;
+            await _context.SaveChangesAsync();
+        }
+
+        #endregion
     }
 }
