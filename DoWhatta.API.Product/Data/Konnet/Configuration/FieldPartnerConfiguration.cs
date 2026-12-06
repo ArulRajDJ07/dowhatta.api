@@ -13,6 +13,9 @@ namespace DoWhatta.API.Product.Data.Konnet.Configuration
 
         builder.HasKey(x => x.Id);
 
+        builder.Property(x => x.OrganizationId).IsRequired();
+        builder.HasIndex(x => x.OrganizationId);
+
         builder.Property(x => x.FullName);
 
         builder.Property(x => x.MobileNumber);

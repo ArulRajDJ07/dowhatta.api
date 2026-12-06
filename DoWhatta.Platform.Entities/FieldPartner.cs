@@ -3,9 +3,10 @@
 
 namespace DoWhatta.Platform.Entities
 {
-    public class FieldPartner : BaseEntity, ISoftDeletable
+    public class FieldPartner : BaseEntity, ISoftDeletable, IOrganizationScoped
     {
         public bool IsDeleted { get; set; }
+        public int OrganizationId { get; set; }
 
         [Key]
         public int Id { get; set; }
@@ -17,7 +18,7 @@ namespace DoWhatta.Platform.Entities
         public string MobileNumber { get; set; }
 
 
-        public string EmailAddress { get; set; }
+        public string? EmailAddress { get; set; }
 
         [Required]
         public DateTime DateOfBirth { get; set; }
@@ -56,7 +57,7 @@ namespace DoWhatta.Platform.Entities
         public string DrivingLicense { get; set; }
 
 
-        public string RCBook { get; set; }
+        public string? RCBook { get; set; }
 
         [Required]
         public string AccountHolderName { get; set; }

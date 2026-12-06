@@ -130,7 +130,6 @@ namespace DoWhatta.API.Product.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("AllowedPromotions")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("ApartmentName")
@@ -138,7 +137,6 @@ namespace DoWhatta.API.Product.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("AvailableAmenities")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<decimal>("BookingCharges")
@@ -148,22 +146,18 @@ namespace DoWhatta.API.Product.Migrations
                         .HasColumnType("int");
 
                     b.Property<string>("City")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("ContactNumber")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("ContactPerson")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<DateTimeOffset?>("CreatedAt")
                         .HasColumnType("datetimeoffset");
 
                     b.Property<string>("Email")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<int>("FieldPartnerID")
@@ -187,22 +181,23 @@ namespace DoWhatta.API.Product.Migrations
                         .HasColumnType("int");
 
                     b.Property<string>("NoiseRestrictionTime")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int>("OrganizationId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Pincode")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("SecurityProtocols")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("SupportedEventTypes")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("OrganizationId");
 
                     b.ToTable("Apartments", (string)null);
                 });
@@ -541,7 +536,6 @@ namespace DoWhatta.API.Product.Migrations
                         .HasColumnType("datetimeoffset");
 
                     b.Property<string>("Description")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("EventName")
@@ -559,7 +553,12 @@ namespace DoWhatta.API.Product.Migrations
                     b.Property<int?>("ModifiedBy")
                         .HasColumnType("int");
 
+                    b.Property<int>("OrganizationId")
+                        .HasColumnType("int");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("OrganizationId");
 
                     b.ToTable("Event", (string)null);
                 });
@@ -615,7 +614,6 @@ namespace DoWhatta.API.Product.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("EmailAddress")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("EmergencyContactNumber")
@@ -649,6 +647,9 @@ namespace DoWhatta.API.Product.Migrations
                     b.Property<int?>("ModifiedBy")
                         .HasColumnType("int");
 
+                    b.Property<int>("OrganizationId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Pincode")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
@@ -658,7 +659,6 @@ namespace DoWhatta.API.Product.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("RCBook")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("VehicleNumber")
@@ -670,6 +670,8 @@ namespace DoWhatta.API.Product.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("OrganizationId");
 
                     b.ToTable("FieldPartner", (string)null);
                 });
