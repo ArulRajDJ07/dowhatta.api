@@ -4,8 +4,10 @@
 
 namespace DoWhatta.Platform.Entities
 {
-    public class WorkflowStep : BaseEntity
+    public class WorkflowStep : BaseEntity, ISoftDeletable
     {
+        public bool IsDeleted { get; set; }
+
         [Key]
         public int Id { get; set; }
 
