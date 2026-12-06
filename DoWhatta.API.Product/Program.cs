@@ -46,6 +46,8 @@ namespace DoWhatta.API
             });
 
             builder.WebHost.AddApplicationConfiguration<ApplicationSettings>();
+            RequiredSecrets.EnsurePresent(builder.Configuration,
+                RequiredSecrets.PlatformDb, RequiredSecrets.ProductDb, RequiredSecrets.JwtSecret);
             builder.WebHost.AddServiceBus();
 
             builder.Services

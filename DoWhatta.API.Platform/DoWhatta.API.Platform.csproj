@@ -1,6 +1,8 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
+    <!-- Local secrets: dotnet user-secrets set "AppSettings:JwtSettings:SecretKey" "..." (see docs/secrets.md) -->
+    <UserSecretsId>385c79b5-eac8-4299-ad09-d256bbce4c9f</UserSecretsId>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
