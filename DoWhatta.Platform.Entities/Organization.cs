@@ -6,8 +6,10 @@ using System.Threading.Tasks;
 
 namespace DoWhatta.Platform.Entities
 {
-    public class Organization : BaseEntity
+    public class Organization : BaseEntity, ISoftDeletable
     {
+        public bool IsDeleted { get; set; }
+
         public string Name { get; set; }
         public string LegalName { get; set; }
         public string Domain { get; set; }

@@ -45,7 +45,7 @@ namespace DoWhatta.Platform.Core.Common
 
         private static IServiceCollection AddControllersWithJson(this IServiceCollection services)
         {
-            services.AddControllers().AddJsonOptions(options =>
+            services.AddControllers(options => options.Filters.Add<NotFoundExceptionFilter>()).AddJsonOptions(options =>
             {
                 options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
             });
