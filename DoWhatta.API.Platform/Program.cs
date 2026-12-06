@@ -57,6 +57,9 @@ namespace DoWhatta.API
             builder.Services.AddExternalServiceClient<InternalServiceSettings>(builder.Configuration);
             builder.Services.AddAutoMapper(cfg => { }, typeof(UserMapper).Assembly);
 
+            builder.Services.Configure<DoWhatta.API.Studio.Publishing.Validation.PublishSettings>(
+                builder.Configuration.GetSection(DoWhatta.API.Studio.Publishing.Validation.PublishSettings.SectionName));
+
             builder.Services.AddScoped<DoWhattaCodeGenerator>();
 
             // Register License Security Service for cryptographic operations
