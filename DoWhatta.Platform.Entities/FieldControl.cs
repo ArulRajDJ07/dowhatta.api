@@ -15,7 +15,7 @@
         public string Name { get; set; }
 
         [Required]
-        public string Icon { get; set; }
+        public string Icon { get; set; } = string.Empty;
 
         [Required]
         public int Type { get; set; }
