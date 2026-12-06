@@ -197,14 +197,26 @@ namespace DoWhatta.Platform.Core.Runtime.Services
             return perms;
         }
 
+        private const string MobilePlatform = "Mobile";
+
         private static string ResolveLanding(ApplicationContextSnapshotDto snapshot, List<NavigationItemDto> navItems, string? platform)
         {
-            // The product landing route applies to every platform, unless a platform is asked for and none of its
-            // menus routes there (e.g. an admin-portal landing route asked for by the mobile app).
-            if (!string.IsNullOrWhiteSpace(snapshot.LandingRoute)
-                && (string.IsNullOrWhiteSpace(platform)
-                    || navItems.Any(i => string.Equals(i.Route, snapshot.LandingRoute, StringComparison.OrdinalIgnoreCase))))
-                return snapshot.LandingRoute;
+            // The product landing route is used when:
+            //  - no platform is asked for;
+            //  - one of the asked platform's menus routes there; or
+            //  - no menu on any platform routes there (an entry screen such as onboarding) and the mobile app asks.
+            //    An entry screen belongs to the mobile app; the Portal opens on its own first menu instead.
+            if (!string.IsNullOrWhiteSpace(snapshot.LandingRoute))
+            {
+                var landing = snapshot.LandingRoute!;
+                bool Matches(NavigationItemDto i) => string.Equals(i.Route, landing, StringComparison.OrdinalIgnoreCase);
+
+                if (string.IsNullOrWhiteSpace(platform)) return landing;
+                if (navItems.Any(Matches)) return landing;
+                if (string.Equals(platform, MobilePlatform, StringComparison.OrdinalIgnoreCase)
+                    && !snapshot.Navigation.Items.Any(Matches))
+                    return landing;
+            }
 
             var firstRoutable = navItems.FirstOrDefault(i => !string.IsNullOrWhiteSpace(i.Route))?.Route;
             if (!string.IsNullOrWhiteSpace(firstRoutable)) return firstRoutable!;
