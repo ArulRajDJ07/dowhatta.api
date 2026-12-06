@@ -9,5 +9,8 @@ namespace DoWhatta.API.Product.Data.Konnet.Repositories.Interfaces
         Task<ApplicationContextSnapshot?> GetActiveByProductId(int productId);
         Task<int> GetNextVersion(int productId);
         Task DeactivateAll(int productId);
+
+        /// <summary>The snapshot an organization is pinned to for a product, or null when it has no pin.</summary>
+        Task<ApplicationContextSnapshot?> GetPinned(int organizationId, int productId);
     }
 }

@@ -25,6 +25,15 @@ namespace DoWhatta.API.Product.Data.Konnet.Repositories
                 .FirstOrDefaultAsync();
         }
 
+        public async Task<ApplicationContextSnapshot?> GetPinned(int organizationId, int productId)
+        {
+            return await (from pin in _context.Set<OrganizationSnapshotPin>().AsNoTracking()
+                          join snap in DbSet.AsNoTracking() on pin.SnapshotId equals snap.Id
+                          where pin.OrganizationId == organizationId && pin.ProductId == productId && snap.ProductId == productId
+                          select snap)
+                .FirstOrDefaultAsync();
+        }
+
         public async Task<int> GetNextVersion(int productId)
         {
             var last = await DbSet.AsNoTracking()
