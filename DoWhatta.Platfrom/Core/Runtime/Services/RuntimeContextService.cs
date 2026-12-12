@@ -72,22 +72,25 @@ namespace DoWhatta.Platform.Core.Runtime.Services
 
             #endregion
 
-            #region 6 Role & Permission Resolution
-
-            var permissions = ResolvePermissions(snapshot, roleKeys);
-
-            #endregion
-
-            #region 7 Feature Activation
+            #region 6 Feature Activation
 
             var access = RoleAccess.For(snapshot, roleKeys);
 
-            var enabledFeatureKeys = snapshot.Features
+            var enabledFeatures = snapshot.Features
                 .Where(f => f.IsEnabled)
                 .Where(access.CanSeeFeature)
+                .ToList();
+            var enabledFeatureKeys = enabledFeatures
                 .Select(f => f.Key)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToList();
+
+            #endregion
+
+            #region 7 Role & Permission Resolution
+
+            var permissions = ResolvePermissions(snapshot, roleKeys);
+            if (access.Enforced) AddDerivedPermissions(permissions, enabledFeatures);
 
             #endregion
 
@@ -109,7 +112,8 @@ namespace DoWhatta.Platform.Core.Runtime.Services
             string landing;
             try
             {
-                landing = ResolveLanding(snapshot, navItems, platform);
+                landing = ResolveRoleLanding(snapshot, navItems, platform, roleKeys, access)
+                          ?? ResolveLanding(snapshot, navItems, platform);
             }
             catch (SnapshotValidationException) when (access.Enforced && navItems.Count == 0)
             {
@@ -212,6 +216,25 @@ namespace DoWhatta.Platform.Core.Runtime.Services
         }
 
         /// <summary>
+        /// Permissions that follow from what the user can already see, so shells checking codes agree with the menus:
+        /// <c>feature.{key}.view</c> for every feature the user sees (also when only some of its pages are theirs), and
+        /// <c>page.{key}.view</c> / <c>page.{key}.edit</c> for pages with no role attached, which are open to everyone
+        /// (onboarding). Pages that carry roles still need a role's own page permission.
+        /// </summary>
+        private static void AddDerivedPermissions(HashSet<string> perms, IEnumerable<FeatureDto> visibleFeatures)
+        {
+            foreach (var f in visibleFeatures)
+            {
+                perms.Add($"feature.{f.Key}.view");
+                foreach (var p in f.Pages.Where(p => p.AllowedRoles.Count == 0))
+                {
+                    perms.Add($"page.{p.Key}.view");
+                    perms.Add($"page.{p.Key}.edit");
+                }
+            }
+        }
+
+        /// <summary>
         /// What the signed-in user's roles may open. A snapshot without roles (published before roles existed, or a
         /// product that defines none) filters nothing. Otherwise a page with no allowed roles is open to everyone,
         /// and a page with allowed roles only to users holding one of them.
@@ -244,6 +267,10 @@ namespace DoWhatta.Platform.Core.Runtime.Services
 
             public bool CanSeePage(PageDto page) => Allowed(page.AllowedRoles);
 
+            /// <summary>The page reached by <paramref name="route"/>, when the user may open it.</summary>
+            public bool CanOpenRoute(string route) =>
+                _pages.Values.Any(p => string.Equals(p.Route?.Trim('/'), route.Trim('/'), StringComparison.OrdinalIgnoreCase) && CanSeePage(p));
+
             /// <summary>Visible when the user holds the whole feature, or may open at least one of its pages.</summary>
             public bool CanSeeFeature(FeatureDto feature)
             {
@@ -263,6 +290,32 @@ namespace DoWhatta.Platform.Core.Runtime.Services
         }
 
         private const string MobilePlatform = "Mobile";
+
+        /// <summary>
+        /// The home page of the user's role: the first role the user holds (in the snapshot's role order) that has a
+        /// landing route the user may open and that suits the platform by the same rule as the product landing route.
+        /// Null when none applies, e.g. a new user with no role yet, who then gets the product landing route.
+        /// </summary>
+        private static string? ResolveRoleLanding(ApplicationContextSnapshotDto snapshot, List<NavigationItemDto> navItems,
+            string? platform, IReadOnlyCollection<string> roleKeys, RoleAccess access)
+        {
+            var held = new HashSet<string>(roleKeys, StringComparer.OrdinalIgnoreCase);
+            foreach (var role in snapshot.Roles.Where(r => held.Contains(r.RoleKey) && !string.IsNullOrWhiteSpace(r.LandingRoute)))
+            {
+                var route = role.LandingRoute!.Trim();
+                if (!access.CanOpenRoute(route)) continue;
+                if (SuitsPlatform(snapshot, navItems, platform, route)) return route;
+            }
+            return null;
+        }
+
+        private static bool SuitsPlatform(ApplicationContextSnapshotDto snapshot, List<NavigationItemDto> navItems, string? platform, string route)
+        {
+            bool Matches(NavigationItemDto i) => string.Equals(i.Route?.Trim('/'), route.Trim('/'), StringComparison.OrdinalIgnoreCase);
+            if (string.IsNullOrWhiteSpace(platform)) return true;
+            if (navItems.Any(Matches)) return true;
+            return string.Equals(platform, MobilePlatform, StringComparison.OrdinalIgnoreCase) && !snapshot.Navigation.Items.Any(Matches);
+        }
 
         private static string ResolveLanding(ApplicationContextSnapshotDto snapshot, List<NavigationItemDto> navItems, string? platform)
         {
