@@ -44,12 +44,40 @@ namespace DoWhatta.API.Controllers
             return await mediator.Send(new UpdateUserCommand(userRequest));
         }
 
-        // Takes the password again (no stored refresh tokens yet), so it stays anonymous like AcquireToken.
+        /// <summary>
+        /// Exchanges the refresh token from sign-in (or the last refresh) for a new access token and refresh token.
+        /// Each refresh token works once; keep the new one. 401 means sign in again.
+        /// </summary>
         [HttpPost("RefreshToken")]
         [AllowAnonymous]
-        public async Task<TokenResponse> RefreshToken(TokenRequest tokenRequest)
+        public async Task<ActionResult<TokenResponse>> RefreshToken(RefreshTokenRequest request)
         {
-            return await mediator.Send(new TokenQuery(tokenRequest));
+            if (!string.IsNullOrWhiteSpace(request.RefreshToken))
+                return await mediator.Send(new RefreshTokenCommand(request.RefreshToken));
+
+#pragma warning disable CS0618 // Old clients re-send the password here; keep them working until the web app sends refresh tokens.
+            if (!string.IsNullOrEmpty(request.Password))
+                return await mediator.Send(new TokenQuery(new TokenRequest
+                {
+                    Email = request.Email,
+                    PhoneNumber = request.PhoneNumber,
+                    Password = request.Password
+                }));
+#pragma warning restore CS0618
+
+            return ValidationProblem(new ValidationProblemDetails(new Dictionary<string, string[]>
+            {
+                [nameof(RefreshTokenRequest.RefreshToken)] = ["RefreshToken is required."]
+            }));
+        }
+
+        /// <summary>Signs out: the refresh token can't be used again. Always 204, also for an unknown token.</summary>
+        [HttpPost("RevokeToken")]
+        [AllowAnonymous]
+        public async Task<IActionResult> RevokeToken(RefreshTokenRequest request)
+        {
+            await mediator.Send(new RevokeTokenCommand(request.RefreshToken ?? string.Empty));
+            return NoContent();
         }
     }
 }
