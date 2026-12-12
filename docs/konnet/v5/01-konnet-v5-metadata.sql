@@ -115,54 +115,63 @@ WHERE NOT EXISTS (SELECT 1 FROM dbo.PageSection x WHERE x.FeaturePageId = p.Id A
 
 /* Fields. Type ids are PageFieldType: 1 TextBox, 2 Label, 7 Date, 8 Time, 19 ToggleSwitch, 41 Currency, 47 ProgressBar, 60 Button.
    EntityFieldName is the response property (binding is case-insensitive against the camelCase JSON).
-   A Button's Value is the route it opens. All read-only. */
-DECLARE @newFields TABLE (Slug nvarchar(256), Section nvarchar(256), EntityFieldName nvarchar(256), FieldName nvarchar(256), FieldType int, Value nvarchar(400) NULL, DisplayOrder int, Width int);
+   A Button's Value is the route it opens. All read-only. Row groups fields on one line (widths add up to 12). */
+DECLARE @newFields TABLE (Slug nvarchar(256), Section nvarchar(256), EntityFieldName nvarchar(256), FieldName nvarchar(256), FieldType int, Value nvarchar(400) NULL, DisplayOrder int, Width int, Row int);
 INSERT @newFields VALUES
- ('home/field-partner','Today''s progress','Completed',     'Completed',        2, NULL, 1, 4),
- ('home/field-partner','Today''s progress','Total',         'Tasks today',      2, NULL, 2, 4),
- ('home/field-partner','Today''s progress','Percent',       'Progress',        47, NULL, 3, 12),
- ('home/field-partner','Next task','Title',                 'Task',             2, NULL, 1, 12),
- ('home/field-partner','Next task','Location',              'Location',         2, NULL, 2, 12),
- ('home/field-partner','Next task','ScheduledDate',         'Date',             7, NULL, 3, 6),
- ('home/field-partner','Next task','StartTime',             'Start',            8, NULL, 4, 6),
- ('home/field-partner','Next task','Status',                'Status',           2, NULL, 5, 12),
- ('home/field-partner','My tasks','Title',                  'Task',             2, NULL, 1, 6),
- ('home/field-partner','My tasks','Location',               'Location',         2, NULL, 2, 6),
- ('home/field-partner','My tasks','StartTime',              'Start',            8, NULL, 3, 6),
- ('home/field-partner','My tasks','Status',                 'Status',           2, NULL, 4, 6),
- ('home/field-partner','Upcoming tasks','Title',            'Task',             2, NULL, 1, 6),
- ('home/field-partner','Upcoming tasks','ScheduledDate',    'Date',             7, NULL, 2, 6),
- ('home/field-partner','Upcoming tasks','Location',         'Location',         2, NULL, 3, 12),
- ('home/field-partner','My apartments','ApartmentName',     'Apartment',        2, NULL, 1, 6),
- ('home/field-partner','My apartments','City',              'City',             2, NULL, 2, 3),
- ('home/field-partner','My apartments','IsListingEnabled',  'Listed',          19, NULL, 3, 3),
- ('home/field-partner','Quick actions','AddApartment',      'Add apartment',   60, 'apartments/add', 1, 6),
- ('home/field-partner','Quick actions','AllTasks',          'All tasks',       60, 'tasks',          2, 6),
- ('home/apartment-partner','Summary','Apartments',          'My apartments',    2, NULL, 1, 6),
- ('home/apartment-partner','Summary','Listed',              'Listed for booking',2, NULL, 2, 6),
- ('home/apartment-partner','Summary','UpcomingBookings',    'Upcoming bookings',2, NULL, 3, 6),
- ('home/apartment-partner','Summary','PendingBookings',     'Pending',          2, NULL, 4, 6),
- ('home/apartment-partner','Summary','UpcomingAmount',      'Upcoming amount', 41, NULL, 5, 12),
- ('home/apartment-partner','My apartments','ApartmentName', 'Apartment',        2, NULL, 1, 6),
- ('home/apartment-partner','My apartments','City',          'City',             2, NULL, 2, 3),
- ('home/apartment-partner','My apartments','IsListingEnabled','Listed',        19, NULL, 3, 3),
- ('home/apartment-partner','My apartments','ValidTo',       'Listed until',     7, NULL, 4, 6),
- ('home/apartment-partner','Upcoming bookings','BookingDate','Date',            7, NULL, 1, 4),
- ('home/apartment-partner','Upcoming bookings','TimeSlot',  'Time',             2, NULL, 2, 4),
- ('home/apartment-partner','Upcoming bookings','Status',    'Status',           2, NULL, 3, 4),
- ('home/apartment-partner','Upcoming bookings','ApartmentName','Apartment',     2, NULL, 4, 6),
- ('home/apartment-partner','Upcoming bookings','BrandName', 'Brand',            2, NULL, 5, 6),
- ('home/apartment-partner','Upcoming bookings','EventName', 'Event',            2, NULL, 6, 6),
- ('home/apartment-partner','Upcoming bookings','Amount',    'Amount',          41, NULL, 7, 6),
- ('home/apartment-partner','Quick actions','EnableListing', 'Enable listing',  60, 'availability',          1, 6),
- ('home/apartment-partner','Quick actions','AllBookings',   'All bookings',    60, 'availability/bookings', 2, 6);
+ ('home/field-partner','Today''s progress','Completed',     'Completed',        2, NULL, 1, 6, 1),
+ ('home/field-partner','Today''s progress','Total',         'Tasks today',      2, NULL, 2, 6, 1),
+ ('home/field-partner','Today''s progress','Percent',       'Progress',        47, NULL, 3, 12, 2),
+ ('home/field-partner','Next task','Title',                 'Task',             2, NULL, 1, 12, 1),
+ ('home/field-partner','Next task','Location',              'Location',         2, NULL, 2, 12, 2),
+ ('home/field-partner','Next task','ScheduledDate',         'Date',             7, NULL, 3, 6, 3),
+ ('home/field-partner','Next task','StartTime',             'Start',            8, NULL, 4, 6, 3),
+ ('home/field-partner','Next task','Status',                'Status',           2, NULL, 5, 12, 4),
+ ('home/field-partner','My tasks','Title',                  'Task',             2, NULL, 1, 6, 1),
+ ('home/field-partner','My tasks','Location',               'Location',         2, NULL, 2, 6, 1),
+ ('home/field-partner','My tasks','StartTime',              'Start',            8, NULL, 3, 6, 2),
+ ('home/field-partner','My tasks','Status',                 'Status',           2, NULL, 4, 6, 2),
+ ('home/field-partner','Upcoming tasks','Title',            'Task',             2, NULL, 1, 6, 1),
+ ('home/field-partner','Upcoming tasks','ScheduledDate',    'Date',             7, NULL, 2, 6, 1),
+ ('home/field-partner','Upcoming tasks','Location',         'Location',         2, NULL, 3, 12, 2),
+ ('home/field-partner','My apartments','ApartmentName',     'Apartment',        2, NULL, 1, 6, 1),
+ ('home/field-partner','My apartments','City',              'City',             2, NULL, 2, 3, 1),
+ ('home/field-partner','My apartments','IsListingEnabled',  'Listed',          19, NULL, 3, 3, 1),
+ ('home/field-partner','Quick actions','AddApartment',      'Add apartment',   60, 'apartments/add', 1, 6, 1),
+ ('home/field-partner','Quick actions','AllTasks',          'All tasks',       60, 'tasks',          2, 6, 1),
+ ('home/apartment-partner','Summary','Apartments',          'My apartments',    2, NULL, 1, 6, 1),
+ ('home/apartment-partner','Summary','Listed',              'Listed for booking',2, NULL, 2, 6, 1),
+ ('home/apartment-partner','Summary','UpcomingBookings',    'Upcoming bookings',2, NULL, 3, 6, 2),
+ ('home/apartment-partner','Summary','PendingBookings',     'Pending',          2, NULL, 4, 6, 2),
+ ('home/apartment-partner','Summary','UpcomingAmount',      'Upcoming amount', 41, NULL, 5, 12, 3),
+ ('home/apartment-partner','My apartments','ApartmentName', 'Apartment',        2, NULL, 1, 6, 1),
+ ('home/apartment-partner','My apartments','City',          'City',             2, NULL, 2, 3, 1),
+ ('home/apartment-partner','My apartments','IsListingEnabled','Listed',        19, NULL, 3, 3, 1),
+ ('home/apartment-partner','My apartments','ValidTo',       'Listed until',     7, NULL, 4, 12, 2),
+ ('home/apartment-partner','Upcoming bookings','BookingDate','Date',            7, NULL, 1, 4, 1),
+ ('home/apartment-partner','Upcoming bookings','TimeSlot',  'Time',             2, NULL, 2, 4, 1),
+ ('home/apartment-partner','Upcoming bookings','Status',    'Status',           2, NULL, 3, 4, 1),
+ ('home/apartment-partner','Upcoming bookings','ApartmentName','Apartment',     2, NULL, 4, 6, 2),
+ ('home/apartment-partner','Upcoming bookings','BrandName', 'Brand',            2, NULL, 5, 6, 2),
+ ('home/apartment-partner','Upcoming bookings','EventName', 'Event',            2, NULL, 6, 6, 3),
+ ('home/apartment-partner','Upcoming bookings','Amount',    'Amount',          41, NULL, 7, 6, 3),
+ ('home/apartment-partner','Quick actions','EnableListing', 'Enable listing',  60, 'availability',          1, 6, 1),
+ ('home/apartment-partner','Quick actions','AllBookings',   'All bookings',    60, 'availability/bookings', 2, 6, 1);
 
 INSERT dbo.PageField (PageSectionId, FieldName, FieldType, EntityFieldName, Value, DisplayOrder, IsRequired, IsVisible, IsReadOnly, Row, Width, IsActive, IsDeleted, CreatedAt)
-SELECT s.Id, f.FieldName, f.FieldType, f.EntityFieldName, f.Value, f.DisplayOrder, 0, 1, 1, f.DisplayOrder, f.Width, 1, 0, @Now
+SELECT s.Id, f.FieldName, f.FieldType, f.EntityFieldName, f.Value, f.DisplayOrder, 0, 1, 1, f.Row, f.Width, 1, 0, @Now
 FROM @newFields f
 JOIN @pages p ON p.Slug = f.Slug
 JOIN dbo.PageSection s ON s.FeaturePageId = p.Id AND s.PageTitle = f.Section AND s.IsDeleted = 0
 WHERE NOT EXISTS (SELECT 1 FROM dbo.PageField x WHERE x.PageSectionId = s.Id AND x.EntityFieldName = f.EntityFieldName AND x.IsDeleted = 0);
+
+/* Layout of home fields created by an earlier run (each field had its own row, so stat tiles stacked):
+   fields that belong together share a row, as Admin's partner counts do. */
+UPDATE fd SET fd.Row = f.Row, fd.Width = f.Width, fd.ModifiedAt = @Now
+FROM @newFields f
+JOIN @pages p ON p.Slug = f.Slug
+JOIN dbo.PageSection s ON s.FeaturePageId = p.Id AND s.PageTitle = f.Section AND s.IsDeleted = 0
+JOIN dbo.PageField fd ON fd.PageSectionId = s.Id AND fd.EntityFieldName = f.EntityFieldName AND fd.IsDeleted = 0
+WHERE ISNULL(fd.Row, -1) <> f.Row OR ISNULL(fd.Width, -1) <> f.Width;
 
 /* Mobile menus "Home", first under each partner category. Platform 3 = Mobile, NavigationType 2 = Menu. */
 DECLARE @menus TABLE (Category nvarchar(256), Route nvarchar(256));
