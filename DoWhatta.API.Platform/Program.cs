@@ -62,6 +62,11 @@ namespace DoWhatta.API
             builder.Services.Configure<DoWhatta.API.Studio.Publishing.Validation.PublishSettings>(
                 builder.Configuration.GetSection(DoWhatta.API.Studio.Publishing.Validation.PublishSettings.SectionName));
 
+            // AI builder: drafts of metadata changes. Key from Key Vault secret "AiBuilder--ApiKey"; without it, drafts are written by hand only.
+            builder.Services.Configure<DoWhatta.API.Studio.AiBuilder.AiBuilderSettings>(
+                builder.Configuration.GetSection(DoWhatta.API.Studio.AiBuilder.AiBuilderSettings.SectionName));
+            builder.Services.AddScoped<DoWhatta.API.Studio.AiBuilder.IAiDraftWriter, DoWhatta.API.Studio.AiBuilder.ClaudeDraftWriter>();
+
             // Mobile OTP onboarding. Codes live in IDistributedCache: in-memory here; register Redis to share them across instances.
             builder.Services.Configure<DoWhatta.API.Features.Onboarding.OnboardingSettings>(
                 builder.Configuration.GetSection(DoWhatta.API.Features.Onboarding.OnboardingSettings.SectionName));
