@@ -22,7 +22,7 @@ API solution (this repo, `dowhatta.api`):
 
 - `DoWhatta.API.Platform`: multi-tenant platform API (Studio publishing, license, metadata CRUD).
 - `DoWhatta.API.Product`: runtime/product API; has Konnet data and Apartments/Amenities/Maintenance controllers.
-- `DoWhatta.API`: an older combined copy of both. It duplicates code. **Confirm with the owner which is current before editing either.**
+- `DoWhatta.API` (the older combined copy of both) was removed in Dec 2026; `DoWhatta.API.Platform` and `DoWhatta.API.Product` are current. Its code is still in git history.
 - Shared: `DoWhatta.Platfrom` (sic; core runtime services), `DoWhatta.Platform.DTO`, `DoWhatta.Platform.Entities`, `DoWhatta.ModelCompiler` (small CLI, likely model generation, not the DAB compiler).
 
 ## Database tables (SQL Server)
@@ -47,7 +47,7 @@ API solution (this repo, `dowhatta.api`):
 - Publish is a row copy: no validation, dependency or inheritance resolution, hash/signature, runtime-compatibility field, or migration steps.
 - `ValidateLicenseKeyHandler` returns Studio navigation only; `ApplicationProductSnapshot` is null (TODO) and `PermissionLevel` is hardcoded "Standard". `LicenseSecurityService` not reviewed (expiry unknown).
 - Unclear how a published snapshot moves from the Platform DB to the Product API (DB table vs files).
-- Duplicate API codebases (`DoWhatta.API` vs `.Platform`/`.Product`); Product API is tied to Konnet.
+- Product API is tied to Konnet.
 - Higgs: all projects target net10.0 but reference Components.Web 6.0.9 / 8.0.0; Sass targets run only for net6.0; `EntityFramework` 6.5.1 referenced from a UI library; typos in public names (`HiggsTexBox`, `HiggsToogleSwitch`, `HiggForEach`, `WIdht`).
 - Not yet reviewed: `DoWhatta.WorkflowEngine`, `DoWhatta.Web.Product` (startup, routing, template selection), expression evaluator, schema migration, in-flight workflow versioning, mobile offline version compatibility.
 - Connection strings are present in `appsettings.json`. **Never print or commit them**; move to user-secrets or environment variables.

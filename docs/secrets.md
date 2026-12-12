@@ -41,4 +41,4 @@ User secrets load only when `ASPNETCORE_ENVIRONMENT=Development`. To use Key Vau
 3. License: a new `SigningKey` invalidates license keys signed with the old one. Re-issue licenses, or keep the old key until they are replaced.
 4. Put the new values in Key Vault, restart both APIs.
 
-The old copy `DoWhatta.API/appsettings.json` still holds the old secrets; it is not changed here until it is decided whether that project is still used.
+The old `DoWhatta.API` project has been removed, but its `appsettings.json` with the old secrets is still in git history, so rotating them (above) is still needed.
