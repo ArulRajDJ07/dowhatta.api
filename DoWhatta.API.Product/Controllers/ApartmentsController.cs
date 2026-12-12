@@ -1,4 +1,7 @@
+using AutoMapper;
 using DoWhatta.API.Product.Apps.Konnet.Features.Apartmentss.Command;
+using DoWhatta.API.Product.Apps.Konnet.Features.Home;
+using DoWhatta.API.Product.Data.Konnet.Repositories.Interfaces;
 using DoWhatta.API.Product.Apps.Konnet.Features.Apartmentss.Query;
 using DoWhatta.Platform.DTO.Features.Apartmentss.Models;
 using MediatR;
@@ -9,15 +12,42 @@ using Microsoft.AspNetCore.Authorization;
 [Authorize]
 [Route("api/product/[controller]")]
     [ApiController]
-    public class ApartmentsController(IMediator mediator) : ControllerBase
+    public class ApartmentsController(IMediator mediator, IKonnetHomeService home, IApartmentsRepository apartments, IMapper mapper) : ControllerBase
     {
         [HttpGet("GetAll")]
         public async Task<List<ApartmentsResponse>> GetAll() =>
             await mediator.Send(new FindAllApartmentsQuery());
 
+        /// <summary>
+        /// Apartments that are the signed-in user's: those they added as a field partner, and those with their
+        /// mobile number as contact number (an apartment partner's own).
+        /// </summary>
+        [HttpGet("mine")]
+        public async Task<ActionResult<List<ApartmentsResponse>>> GetMine(CancellationToken ct)
+        {
+            var caller = KonnetCaller.From(User);
+            if (caller.Mobile is null) return Problem("Sign in with your mobile number (OTP) first.", statusCode: StatusCodes.Status403Forbidden, title: "Forbidden");
+            return mapper.Map<List<ApartmentsResponse>>(await home.MyApartments(caller, ct));
+        }
+
+        /// <summary>Apartments listed for booking (listing switched on, not suspended), for brand partners to choose from.</summary>
+        [HttpGet("listed")]
+        public async Task<List<ApartmentsResponse>> GetListed(CancellationToken ct) =>
+            mapper.Map<List<ApartmentsResponse>>(await home.ListedApartments(ct));
+
+        /// <summary>Adds an apartment. When a field partner adds it, it is recorded as theirs (FieldPartnerID), so it shows on their home.</summary>
         [HttpPost]
-        public async Task<ApartmentsResponse> Create([FromBody] AddApartmentsRequest request) =>
-            await mediator.Send(new AddApartmentsCommand(request));
+        public async Task<ApartmentsResponse> Create([FromBody] AddApartmentsRequest request, CancellationToken ct)
+        {
+            var created = await mediator.Send(new AddApartmentsCommand(request));
+            var partner = await home.FindFieldPartner(KonnetCaller.From(User), ct);
+            if (partner is null || created is null) return created!;
+
+            var entity = await apartments.FindByIdAsync(created.Id, ct);
+            if (entity is null || entity.FieldPartnerID == partner.Id) return created;
+            entity.FieldPartnerID = partner.Id;
+            return mapper.Map<ApartmentsResponse>(await apartments.UpdateAsync(entity, ct));
+        }
 
         [HttpPut("{id}")]
         public async Task<ApartmentsResponse> Update(int id, [FromBody] AddApartmentsRequest request)
