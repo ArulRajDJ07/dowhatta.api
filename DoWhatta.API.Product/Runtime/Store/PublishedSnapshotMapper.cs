@@ -170,13 +170,27 @@ namespace DoWhatta.API.Product.Runtime.Store
                             Icon = n.Icon,
                             Route = n.Route,
                             FeatureKey = n.ProductFeatureId.HasValue ? featureKeys.GetValueOrDefault(n.ProductFeatureId.Value) : null,
-                            PageKey = n.FeaturePageId.HasValue ? pageKeys.GetValueOrDefault(n.FeaturePageId.Value) : null,
+                            PageKey = MenuPageKey(n, pages, pageKeys),
                             DisplayOrder = n.DisplayOrder,
                             IsVisible = n.IsVisible
                         })
                         .ToList()
                 }
             };
+        }
+
+        // The page a menu item opens: its FeaturePageId when set; otherwise the active page of the same feature whose
+        // slug equals the menu route (menus created before FeaturePageId existed carry only feature and route).
+        private static string? MenuPageKey(ProductNavigation n, List<FeaturePage> pages, Dictionary<int, string> pageKeys)
+        {
+            if (n.FeaturePageId.HasValue) return pageKeys.GetValueOrDefault(n.FeaturePageId.Value);
+            if (!n.ProductFeatureId.HasValue || string.IsNullOrWhiteSpace(n.Route)) return null;
+
+            var route = n.Route.Trim('/');
+            var match = pages.FirstOrDefault(p => p.ProductFeatureId == n.ProductFeatureId.Value && p.IsActive
+                && !string.IsNullOrWhiteSpace(p.Slug)
+                && string.Equals(p.Slug.Trim('/'), route, StringComparison.OrdinalIgnoreCase));
+            return match is null ? null : pageKeys[match.Id];
         }
 
         // Sections of a page in display order, each with its fields. Inactive sections are left out, as inactive pages are.
