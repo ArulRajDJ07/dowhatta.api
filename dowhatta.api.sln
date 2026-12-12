@@ -3,8 +3,6 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 18
 VisualStudioVersion = 18.1.11304.174
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "DoWhatta.API", "dowhatta.api\DoWhatta.API.csproj", "{E2FB07FE-B202-BAB3-44A8-4985964C62B4}"
-EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Platform", "Platform", "{02EA681E-C7D8-13C7-8484-4AC65E1B71E8}"
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "DoWhatta.Platform", "DoWhatta.Platfrom\DoWhatta.Platform.csproj", "{A7DB2708-DB37-643A-5992-BE2F5B2EDB1A}"
@@ -25,10 +23,6 @@ Global
 		Release|Any CPU = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
-		{E2FB07FE-B202-BAB3-44A8-4985964C62B4}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{E2FB07FE-B202-BAB3-44A8-4985964C62B4}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{E2FB07FE-B202-BAB3-44A8-4985964C62B4}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{E2FB07FE-B202-BAB3-44A8-4985964C62B4}.Release|Any CPU.Build.0 = Release|Any CPU
 		{A7DB2708-DB37-643A-5992-BE2F5B2EDB1A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{A7DB2708-DB37-643A-5992-BE2F5B2EDB1A}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{A7DB2708-DB37-643A-5992-BE2F5B2EDB1A}.Release|Any CPU.ActiveCfg = Release|Any CPU

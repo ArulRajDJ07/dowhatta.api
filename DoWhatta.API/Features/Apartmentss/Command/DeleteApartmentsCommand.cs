@@ -1,7 +1,0 @@
-    using DoWhatta.Platform.Data.Mediator.BaseCommands;
-    using DoWhatta.Platform.DTO.Features.Apartmentss.Models;
-
-    namespace DoWhatta.API.Features.Apartmentss.Command
-    {
-        public record DeleteApartmentsCommand(long Id) : BaseDeleteCommand<long>(Id);
-    }
