@@ -1,5 +1,7 @@
 using DoWhatta.API.Data.Repositories.Interface;
 using DoWhatta.API.Repositories.Interface;
+using DoWhatta.API.Studio.Publishing.Models;
+using DoWhatta.API.Studio.Publishing.Services;
 using DoWhatta.Platform.Core.DependencyInjection;
 using DoWhatta.Platform.Entities;
 
@@ -8,6 +10,12 @@ namespace DoWhatta.API.Studio.Versions
     public sealed record SnapshotVersionResponse(int SnapshotId, int ProductId, int Version, bool IsActive, DateTimeOffset PublishedAt, List<int> PinnedOrganizationIds);
 
     public sealed record OrganizationPinResponse(int OrganizationId, int ProductId, int SnapshotId, int Version, DateTimeOffset? PinnedAt);
+
+    /// <summary>
+    /// Result of checking a stored version against its manifest. <see cref="Matches"/> is null when the version
+    /// was published before manifests existed.
+    /// </summary>
+    public sealed record SnapshotVerifyResponse(int ProductId, int Version, bool HasManifest, string? StoredHash, string? ComputedHash, bool? Matches, SnapshotManifest? Manifest);
 
     public sealed class PinRequest
     {
@@ -22,6 +30,7 @@ namespace DoWhatta.API.Studio.Versions
         Task<List<OrganizationPinResponse>> ListPins(int productId);
         Task<OrganizationPinResponse> Pin(int productId, int organizationId, int version);
         Task Unpin(int productId, int organizationId);
+        Task<SnapshotVerifyResponse> Verify(int productId, int version);
     }
 
     /// <summary>
@@ -89,6 +98,16 @@ namespace DoWhatta.API.Studio.Versions
             var pin = await pins.Get(organizationId, productId)
                 ?? throw new KeyNotFoundException($"Organization {organizationId} is not pinned on product {productId}.");
             await pins.Remove(pin);
+        }
+
+        public async Task<SnapshotVerifyResponse> Verify(int productId, int version)
+        {
+            var snapshot = await snapshots.GetByVersion(productId, version)
+                ?? throw new KeyNotFoundException($"Product {productId} has no published version {version}.");
+            var manifest = SnapshotHasher.ReadManifest(snapshot.PayloadJson);
+            var computed = SnapshotHasher.ComputeHash(snapshot.PayloadJson);
+            return new SnapshotVerifyResponse(productId, version, manifest is not null, manifest?.ContentHash, computed,
+                manifest is null ? null : string.Equals(manifest.ContentHash, computed, StringComparison.Ordinal), manifest);
         }
     }
 }
