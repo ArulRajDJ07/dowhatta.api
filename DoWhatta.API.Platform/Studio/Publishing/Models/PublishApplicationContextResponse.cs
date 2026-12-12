@@ -12,5 +12,8 @@ namespace DoWhatta.API.Studio.Publishing.Models
 
         /// <summary>Non-blocking validation findings for the published version.</summary>
         public List<PublishIssue> Warnings { get; set; } = new();
+
+        /// <summary>The manifest stored with this version.</summary>
+        public SnapshotManifest? Manifest { get; set; }
     }
 }

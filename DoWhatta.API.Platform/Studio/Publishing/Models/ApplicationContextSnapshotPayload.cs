@@ -1,5 +1,6 @@
 using DoWhatta.Platform.Entities;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 
 namespace DoWhatta.API.Studio.Publishing.Models
 {
@@ -26,5 +27,12 @@ namespace DoWhatta.API.Studio.Publishing.Models
 
         /// <summary>Features and pages each role may open.</summary>
         public List<ProductRoleAccess> RoleAccess { get; set; } = new();
+
+        /// <summary>
+        /// Version, content hash and runtime requirement of this payload. Added at publish; absent from payloads
+        /// published before manifests existed. Readers that do not know it ignore it.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public SnapshotManifest? Manifest { get; set; }
     }
 }

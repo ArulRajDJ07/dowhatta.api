@@ -21,6 +21,10 @@ namespace DoWhatta.API.Controllers
         [HttpPost("versions/{version:int}/activate")]
         public Task<SnapshotVersionResponse> Activate(int productId, int version) => service.Activate(productId, version);
 
+        /// <summary>Recomputes a version's content hash and compares it with its manifest.</summary>
+        [HttpGet("versions/{version:int}/verify")]
+        public Task<SnapshotVerifyResponse> Verify(int productId, int version) => service.Verify(productId, version);
+
         [HttpGet("pins")]
         public Task<List<OrganizationPinResponse>> ListPins(int productId) => service.ListPins(productId);
 
