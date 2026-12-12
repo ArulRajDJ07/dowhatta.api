@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using DoWhatta.Platform.DTO.Runtime.Metadata;
 using DoWhatta.Platform.DTO.Runtime.Models;
 using DoWhatta.Platform.Entities;
 
@@ -214,40 +215,51 @@ namespace DoWhatta.API.Product.Runtime.Store
                     Fields = payload.Fields
                         .Where(f => f.PageSectionId == s.Id)
                         .OrderBy(f => f.DisplayOrder ?? 0).ThenBy(f => f.Id)
-                        .Select(f => new FieldDto
-                        {
-                            FieldId = f.Id,
-                            Name = f.FieldName,
-                            EntityFieldName = f.EntityFieldName,
-                            FieldType = f.FieldType.ToString(),
-                            Placeholder = f.Placeholder,
-                            Tooltip = f.Tooltip,
-                            Value = f.Value,
-                            DisplayOrder = f.DisplayOrder ?? 0,
-                            Row = f.Row,
-                            Width = f.Width,
-                            IsRequired = f.IsRequired,
-                            IsVisible = f.IsVisible,
-                            IsReadOnly = f.IsReadOnly,
-                            IsActive = f.IsActive,
-                            CssClass = f.CssClass,
-                            Style = f.Style,
-                            OptionsJson = f.OptionsJson,
-                            ValidationRulesJson = f.ValidationRulesJson,
-                            RenderConditionExpression = f.RenderConditionExpression
-                        })
+                        .Select(f => ToField(f))
                         .ToList()
                 })
                 .ToList();
 
+        // A field as the runtime shows it. OptionsJson stays as stored; options / optionsSource are read from it too.
+        private static FieldDto ToField(PageField f)
+        {
+            var read = FieldOptionsReader.Read(f.OptionsJson);
+            return new FieldDto
+            {
+                FieldId = f.Id,
+                Name = f.FieldName,
+                EntityFieldName = f.EntityFieldName,
+                FieldType = f.FieldType.ToString(),
+                Placeholder = f.Placeholder,
+                Tooltip = f.Tooltip,
+                Value = f.Value,
+                DisplayOrder = f.DisplayOrder ?? 0,
+                Row = f.Row,
+                Width = f.Width,
+                IsRequired = f.IsRequired,
+                IsVisible = f.IsVisible,
+                IsReadOnly = f.IsReadOnly,
+                IsActive = f.IsActive,
+                CssClass = f.CssClass,
+                Style = f.Style,
+                OptionsJson = f.OptionsJson,
+                ValidationRulesJson = f.ValidationRulesJson,
+                RenderConditionExpression = f.RenderConditionExpression,
+                Options = read.Options,
+                OptionsSource = read.Source
+            };
+        }
+
         /// <summary>
         /// One <see cref="RoleDto"/> per role, with permission codes the runtime and the shells can check:
         /// <c>runtime.access</c>; <c>feature.{featureKey}.view</c> for a whole feature; <c>page.{pageKey}.view</c> for
-        /// each page it may open, and <c>page.{pageKey}.edit</c> where access has CanEdit.
+        /// each page it may open, and <c>page.{pageKey}.edit</c> where access has CanEdit. The role's landing route
+        /// comes from the product's WorkflowJson "roleLandingRoutes" (see <see cref="ProductRuntimeConfig"/>).
         /// </summary>
         private static List<RoleDto> MapRoles(PublishedSnapshotPayload payload, Dictionary<int, string> featureKeys, Dictionary<int, string> pageKeys)
         {
             var activePagesByFeature = payload.Pages.Where(p => p.IsActive).ToLookup(p => p.ProductFeatureId);
+            var landingByRole = ProductRuntimeConfig.RoleLandingRoutes(payload.Product?.WorkflowJson);
             var accessByRole = payload.RoleAccess.ToLookup(a => a.ProductRoleId);
 
             return payload.Roles
@@ -275,7 +287,8 @@ namespace DoWhatta.API.Product.Runtime.Store
                     {
                         RoleKey = r.RoleKey,
                         Name = r.Name,
-                        Permissions = perms.Distinct(StringComparer.OrdinalIgnoreCase).ToList()
+                        Permissions = perms.Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
+                        LandingRoute = landingByRole.GetValueOrDefault(r.RoleKey)
                     };
                 })
                 .ToList();

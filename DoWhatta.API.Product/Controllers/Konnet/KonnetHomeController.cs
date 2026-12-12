@@ -1,0 +1,47 @@
+using DoWhatta.API.Product.Apps.Konnet.Features.Home;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace DoWhatta.API.Product.Controllers.Konnet
+{
+    /// <summary>
+    /// Data for the Konnet role home pages (home/field-partner, home/apartment-partner) and the admin dashboard.
+    /// The pages name these URLs in their sections' WorkflowJson (OnLoad callApi). <c>date</c> is the app's local
+    /// day (yyyy-MM-dd); it defaults to today in UTC.
+    /// </summary>
+    [Authorize]
+    [Route("api/product/konnet/home")]
+    [ApiController]
+    public class KonnetHomeController(IKonnetHomeService home) : ControllerBase
+    {
+        /// <summary>The signed-in field partner's home. Profile is null until onboarding has created their record.</summary>
+        [HttpGet("field-partner")]
+        public async Task<ActionResult<FieldPartnerHome>> FieldPartner([FromQuery] DateTime? date, CancellationToken ct)
+        {
+            var caller = KonnetCaller.From(User);
+            if (caller.Mobile is null) return NoMobile();
+            return await home.FieldPartner(caller, date ?? DateTime.UtcNow, ct);
+        }
+
+        /// <summary>The signed-in apartment partner's home: apartments with their number as contact, and bookings for them.</summary>
+        [HttpGet("apartment-partner")]
+        public async Task<ActionResult<ApartmentPartnerHome>> ApartmentPartner([FromQuery] DateTime? date, CancellationToken ct)
+        {
+            var caller = KonnetCaller.From(User);
+            if (caller.Mobile is null) return NoMobile();
+            return await home.ApartmentPartner(caller, date ?? DateTime.UtcNow, ct);
+        }
+
+        /// <summary>Counts, today's task progress and today's task locations. Admin only.</summary>
+        [HttpGet("admin")]
+        public async Task<ActionResult<AdminHome>> Admin([FromQuery] DateTime? date, CancellationToken ct)
+        {
+            if (!KonnetCaller.From(User).IsAdmin)
+                return Problem("Only the Admin role can open the admin dashboard.", statusCode: StatusCodes.Status403Forbidden, title: "Forbidden");
+            return await home.Admin(date ?? DateTime.UtcNow, ct);
+        }
+
+        private ObjectResult NoMobile() =>
+            Problem("Sign in with your mobile number (OTP) first.", statusCode: StatusCodes.Status403Forbidden, title: "Forbidden");
+    }
+}

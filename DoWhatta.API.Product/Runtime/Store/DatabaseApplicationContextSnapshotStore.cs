@@ -64,6 +64,9 @@ namespace DoWhatta.API.Product.Runtime.Store
             {
                 var pinnedDto = TryMap(pinned);
                 if (pinnedDto is null) return null;
+                // The pinned version is the one this organization runs, even after a newer publish has cleared
+                // IsActive on its row; without this the runtime refuses it as "not active".
+                pinnedDto.IsActive = true;
                 SetCache(key, pinnedDto);
                 return pinnedDto;
             }

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using DoWhatta.API.Studio.Publishing.Models;
 using DoWhatta.Platform.Core.DependencyInjection;
+using DoWhatta.Platform.DTO.Runtime.Metadata;
 using DoWhatta.Platform.Entities;
 
 namespace DoWhatta.API.Studio.Publishing.Validation
@@ -98,6 +99,11 @@ namespace DoWhatta.API.Studio.Publishing.Validation
                 if (string.IsNullOrWhiteSpace(fd.EntityFieldName))
                     Warn("FIELD_BINDING_MISSING", path, $"Field '{fd.FieldName}' has no EntityFieldName, so its value is not saved.");
                 CheckJson(fd.OptionsJson, "OptionsJson", path, Error);
+                var options = FieldOptionsReader.Read(fd.OptionsJson);
+                if (options.Problem is not null && !string.IsNullOrWhiteSpace(fd.OptionsJson) && IsJson(fd.OptionsJson))
+                    Warn("FIELD_OPTIONS_INVALID", path, $"Field '{fd.FieldName}': {options.Problem}");
+                else if (ChoiceTypes.Contains(fd.FieldType) && string.IsNullOrWhiteSpace(fd.OptionsJson))
+                    Warn("FIELD_OPTIONS_MISSING", path, $"Field '{fd.FieldName}' is a {fd.FieldType} with no OptionsJson, so it has nothing to choose from. Give it a list, or a source such as {{\"lookup\":\"apartments\"}}.");
                 CheckJson(fd.ValidationRulesJson, "ValidationRulesJson", path, Error);
             }
 
@@ -156,7 +162,45 @@ namespace DoWhatta.API.Studio.Publishing.Validation
             else if (!knownRoutes.Contains(Normalize(product.LandingRoute)))
                 Error("LANDING_ROUTE_INVALID", $"product:{product.Id}", $"Landing route '{product.LandingRoute}' does not match any page or menu route.");
 
+            // Role landing routes (Product.WorkflowJson "roleLandingRoutes")
+            var roleLanding = ProductRuntimeConfig.RoleLandingRoutes(product.WorkflowJson);
+            foreach (var (roleKey, route) in roleLanding)
+            {
+                var path = $"product:{product.Id}";
+                var role = payload.Roles.FirstOrDefault(r => string.Equals(r.RoleKey.Trim(), roleKey, StringComparison.OrdinalIgnoreCase));
+                if (role is null)
+                {
+                    Warn("ROLE_LANDING_UNKNOWN_ROLE", path, $"roleLandingRoutes names role '{roleKey}', which this product does not have.");
+                    continue;
+                }
+                var pageIds = routeByPage.Where(kv => string.Equals(kv.Value, Normalize(route), StringComparison.OrdinalIgnoreCase)).Select(kv => kv.Key).ToList();
+                if (pageIds.Count == 0)
+                {
+                    Error("ROLE_LANDING_INVALID", $"role:{role.Id}", $"Landing route '{route}' of role '{roleKey}' does not match any page route.");
+                    continue;
+                }
+                var page = pageById[pageIds[0]];
+                var roleAccess = payload.RoleAccess.Where(a => a.ProductRoleId == role.Id).ToList();
+                var pageHasRoles = payload.RoleAccess.Any(a => (a.FeaturePageId is null && a.ProductFeatureId == page.ProductFeatureId) || a.FeaturePageId == page.Id);
+                var roleMayOpen = !pageHasRoles || roleAccess.Any(a => (a.FeaturePageId is null && a.ProductFeatureId == page.ProductFeatureId) || a.FeaturePageId == page.Id);
+                if (!roleMayOpen)
+                    Error("ROLE_LANDING_NOT_ALLOWED", $"role:{role.Id}", $"Role '{roleKey}' lands on '{route}' but may not open that page.");
+            }
+
             return result;
+        }
+
+        // Field types that need choices: DropDown, MultiSelect, RadioButton, the checkbox lists and AutoComplete.
+        private static readonly HashSet<PageFieldType> ChoiceTypes = new()
+        {
+            PageFieldType.DropDown, PageFieldType.MultiSelect, PageFieldType.RadioButton, PageFieldType.CheckBoxSingleSelect,
+            PageFieldType.CheckBoxMultiSelect, PageFieldType.AutoComplete
+        };
+
+        private static bool IsJson(string json)
+        {
+            try { using var _ = JsonDocument.Parse(json); return true; }
+            catch (JsonException) { return false; }
         }
 
         private static string Normalize(string route) => route.Trim().Trim('/');

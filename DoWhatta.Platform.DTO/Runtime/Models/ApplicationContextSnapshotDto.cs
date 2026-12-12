@@ -95,6 +95,40 @@ namespace DoWhatta.Platform.DTO.Runtime.Models
         [JsonPropertyName("optionsJson")] public string? OptionsJson { get; set; }
         [JsonPropertyName("validationRulesJson")] public string? ValidationRulesJson { get; set; }
         [JsonPropertyName("renderConditionExpression")] public string? RenderConditionExpression { get; set; }
+
+        /// <summary>
+        /// Fixed choices read from <see cref="OptionsJson"/> when it is a list (["A","B"] or [{"value":..,"text":..}]),
+        /// so shells need not parse it. Left out when the field has no fixed choices.
+        /// </summary>
+        [JsonPropertyName("options")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<FieldOptionDto>? Options { get; set; }
+
+        /// <summary>
+        /// Where to load the choices from, read from <see cref="OptionsJson"/> when it is an object such as
+        /// {"lookup":"apartments"} or {"url":"/api/product/lookups/apartments"}. Left out when the choices are fixed.
+        /// </summary>
+        [JsonPropertyName("optionsSource")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public FieldOptionsSourceDto? OptionsSource { get; set; }
+    }
+
+    public sealed class FieldOptionDto
+    {
+        [JsonPropertyName("value")] public string Value { get; set; } = default!;
+        [JsonPropertyName("text")] public string Text { get; set; } = default!;
+    }
+
+    public sealed class FieldOptionsSourceDto
+    {
+        /// <summary>Lookup name, e.g. "apartments", when the source is a Product API lookup.</summary>
+        [JsonPropertyName("lookup")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Lookup { get; set; }
+        /// <summary>GET endpoint that returns the choices, relative to the Product API.</summary>
+        [JsonPropertyName("url")] public string Url { get; set; } = default!;
+        [JsonPropertyName("valueField")] public string ValueField { get; set; } = "value";
+        [JsonPropertyName("textField")] public string TextField { get; set; } = "text";
     }
 
     public sealed class NavigationModelDto
@@ -147,5 +181,12 @@ namespace DoWhatta.Platform.DTO.Runtime.Models
         [JsonPropertyName("roleKey")] public string RoleKey { get; set; } = default!;
         [JsonPropertyName("name")] public string Name { get; set; } = default!;
         [JsonPropertyName("permissions")] public List<string> Permissions { get; set; } = new();
+        /// <summary>
+        /// Where a user holding this role starts (their home page), from the product's WorkflowJson
+        /// "roleLandingRoutes". Null: the product landing route applies.
+        /// </summary>
+        [JsonPropertyName("landingRoute")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? LandingRoute { get; set; }
     }
 }
