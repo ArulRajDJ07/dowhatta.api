@@ -4,6 +4,13 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <PackageId>DoWhatta.Platform.DTO</PackageId>
+    <Version>1.0.0-local</Version>
+    <Authors>DoWhatta</Authors>
+    <Description>DTO models and contracts shared by the DoWhatta platform and products.</Description>
+    <RepositoryUrl>https://github.com/ArulRajDJ07/dowhatta.api</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageProjectUrl>https://github.com/ArulRajDJ07/dowhatta.api</PackageProjectUrl>
   </PropertyGroup>
 
   <ItemGroup>

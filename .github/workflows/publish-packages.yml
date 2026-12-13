@@ -1,0 +1,49 @@
+name: Publish NuGet packages
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Package version, e.g. 1.0.0-v5.20261213 (no leading v)'
+        required: true
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Resolve version
+        id: v
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            VERSION="${{ inputs.version }}"
+          else
+            VERSION="${GITHUB_REF_NAME#v}"
+          fi
+          VERSION="${VERSION#v}"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Publishing version $VERSION"
+
+      - name: Pack
+        run: |
+          dotnet pack DoWhatta.Platform.Entities/DoWhatta.Platform.Entities.csproj -c Release -p:Version=${{ steps.v.outputs.version }} -o nupkgs
+          dotnet pack DoWhatta.Platform.DTO/DoWhatta.Platform.DTO.csproj -c Release -p:Version=${{ steps.v.outputs.version }} -o nupkgs
+
+      - name: Push to GitHub Packages
+        run: |
+          dotnet nuget push "nupkgs/*.nupkg" \
+            --source "https://nuget.pkg.github.com/ArulRajDJ07/index.json" \
+            --api-key "${{ secrets.GITHUB_TOKEN }}" \
+            --skip-duplicate
