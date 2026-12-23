@@ -25,7 +25,13 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.FieldPartners
 
         /// <summary>Sets Pending, Approved or Rejected. Callers must already have checked that the caller is an Admin.</summary>
         Task<FieldPartnerResponse> SetApprovalStatus(int id, string status, CancellationToken ct = default);
+
+        /// <summary>Partners waiting for approval, oldest first, for the Admin's Approve Partners list.</summary>
+        Task<List<PendingPartnerItem>> ListPending(CancellationToken ct = default);
     }
+
+    /// <summary>One row of the Approve Partners list. <c>Name</c> falls back to the mobile number when the partner has not entered a name.</summary>
+    public sealed record PendingPartnerItem(int Id, string Name, string? City, string? MobileNumber, string ApprovalStatus);
 
     /// <summary>
     /// Partial updates for field partners, for onboarding that saves the profile and the documents on separate
@@ -63,6 +69,15 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.FieldPartners
             partner.ApprovalStatus = status;
             return mapper.Map<FieldPartnerResponse>(await repository.UpdateAsync(partner, ct));
         }
+
+        public async Task<List<PendingPartnerItem>> ListPending(CancellationToken ct = default) =>
+            (await repository.FindAllAsync(p => !p.IsDeleted && p.ApprovalStatus == ApprovalStatuses.Pending, ct))
+                .OrderBy(p => p.Id)
+                .Select(p => new PendingPartnerItem(
+                    p.Id,
+                    !string.IsNullOrWhiteSpace(p.FullName) ? p.FullName : (!string.IsNullOrWhiteSpace(p.MobileNumber) ? p.MobileNumber : $"Partner {p.Id}"),
+                    p.City, p.MobileNumber, p.ApprovalStatus))
+                .ToList();
 
         public async Task<FieldPartnerProfileResponse?> GetMine(string mobileNumber, CancellationToken ct = default)
         {

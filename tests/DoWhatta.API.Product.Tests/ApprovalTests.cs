@@ -86,5 +86,23 @@ namespace DoWhatta.API.Product.Tests
                 Assert.Contains("FieldPartnerId", Assert.IsAssignableFrom<ValidationProblemDetails>(problem.Value).Errors.Keys);
             }
         }
+
+        [Fact]
+        public async Task Pending_list_is_admin_only_and_names_nameless_partners_by_mobile()
+        {
+            var rows = new List<FieldPartner>
+            {
+                new() { Id = 1, FullName = "Asha", City = "Pune", MobileNumber = "9990000001", ApprovalStatus = "Pending" },
+                new() { Id = 2, FullName = "", MobileNumber = "9990000002", ApprovalStatus = "Pending" },
+                new() { Id = 3, FullName = "Done", ApprovalStatus = "Approved" },
+                new() { Id = 4, FullName = "No", ApprovalStatus = "Rejected" }
+            };
+            var denied = await WithUser(new global::FieldPartnerController(null!, Service(rows), null!), "FieldPartner").Pending(default);
+            Assert.Equal(403, Assert.IsType<ObjectResult>(denied.Result).StatusCode);
+
+            var list = (await WithUser(new global::FieldPartnerController(null!, Service(rows), null!), "Admin").Pending(default)).Value!;
+            Assert.Equal(new[] { "Asha", "9990000002" }, list.Select(p => p.Name));
+            Assert.Equal("Pune", list[0].City);
+        }
     }
 }

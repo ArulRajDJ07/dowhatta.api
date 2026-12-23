@@ -45,6 +45,15 @@ using Microsoft.AspNetCore.Authorization;
             return await profiles.SetApprovalStatus(id, status, ct);
         }
 
+        /// <summary>Partners waiting for approval (id, name or mobile number, city). Admin only.</summary>
+        [HttpGet("pending")]
+        public async Task<ActionResult<List<PendingPartnerItem>>> Pending(CancellationToken ct)
+        {
+            if (!DoWhatta.API.Product.Apps.Konnet.Features.Home.KonnetCaller.From(User).IsAdmin)
+                return Problem("Only an Admin can see partners waiting for approval.", statusCode: StatusCodes.Status403Forbidden, title: "Forbidden");
+            return await profiles.ListPending(ct);
+        }
+
         [HttpPut("{id}")]
         public async Task<FieldPartnerResponse> Update(int id, [FromBody] AddFieldPartnerRequest request)
         {
