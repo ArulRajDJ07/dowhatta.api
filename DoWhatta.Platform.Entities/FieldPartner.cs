@@ -56,6 +56,10 @@ namespace DoWhatta.Platform.Entities
         [Required]
         public string DrivingLicense { get; set; }
 
+        /// <summary>File id (see api/product/files) of the PAN card. Optional: partners registered before it was asked for have none.</summary>
+        [MaxLength(500)]
+        public string? PanCard { get; set; }
+
 
         public string? RCBook { get; set; }
 

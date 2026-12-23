@@ -11,6 +11,8 @@ namespace DoWhatta.Platform.DTO.Runtime.Metadata
     /// <list type="bullet">
     /// <item><c>["Bike","No Vehicle"]</c>: each string is both value and text;</item>
     /// <item><c>[{"value":"FieldPartner","text":"Field Partner"}]</c> ("label" is read as text when "text" is missing);</item>
+    /// <item><c>{"icon":"fas fa-camera","accept":"image/*","hint":"Clear photo required"}</c>: look of a file field, no choices;</item>
+    /// <item>choice objects may also carry <c>description</c>, <c>icon</c>, <c>freeText</c> and <c>placeholder</c>;</item>
     /// <item><c>{"lookup":"apartments"}</c> or <c>{"url":"/api/product/...","valueField":"id","textField":"name"}</c>:
     /// load the choices at run time. A lookup name becomes <c>/api/product/lookups/{name}</c>.</item>
     /// </list>
@@ -52,7 +54,15 @@ namespace DoWhatta.Platform.DTO.Runtime.Metadata
                         var value = Text(Prop(item, "value"));
                         var text = Text(Prop(item, "text")) ?? Text(Prop(item, "label")) ?? value;
                         if (value is null) return new(null, null, "Every choice object needs a \"value\".");
-                        options.Add(new FieldOptionDto { Value = value, Text = text! });
+                        options.Add(new FieldOptionDto
+                        {
+                            Value = value,
+                            Text = text!,
+                            Description = Text(Prop(item, "description")),
+                            Icon = Text(Prop(item, "icon")),
+                            FreeText = Prop(item, "freeText") is { ValueKind: JsonValueKind.True or JsonValueKind.False } ft ? ft.GetBoolean() : null,
+                            Placeholder = Text(Prop(item, "placeholder"))
+                        });
                         break;
                     default:
                         return new(null, null, "Choices must be strings, numbers or {\"value\",\"text\"} objects.");
@@ -68,7 +78,12 @@ namespace DoWhatta.Platform.DTO.Runtime.Metadata
             if (string.IsNullOrWhiteSpace(url) && !string.IsNullOrWhiteSpace(lookup))
                 url = LookupUrlPrefix + lookup.Trim();
             if (string.IsNullOrWhiteSpace(url))
+            {
+                // A file field keeps its look here ({"icon":..,"accept":..,"hint":..}): not a source, not a mistake.
+                if (Prop(root, "icon") is not null || Prop(root, "accept") is not null || Prop(root, "hint") is not null)
+                    return new(null, null, null);
                 return new(null, null, "An options source needs \"lookup\" or \"url\".");
+            }
 
             return new(null, new FieldOptionsSourceDto
             {

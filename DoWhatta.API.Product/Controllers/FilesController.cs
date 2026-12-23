@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Text.Json;
 using DoWhatta.API.Product.Apps.Konnet.Features.Home;
 using DoWhatta.API.Product.Security;
+using DoWhatta.API.Product.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -16,7 +17,7 @@ namespace DoWhatta.API.Product.Controllers
     [Authorize]
     [Route("api/product/files")]
     [ApiController]
-    public class FilesController(IConfiguration config, IWebHostEnvironment env, IProductContextResolver context) : ControllerBase
+    public class FilesController(IConfiguration config, FileStore store, IProductContextResolver context) : ControllerBase
     {
         public const long DefaultMaxBytes = 5 * 1024 * 1024;
 
@@ -46,7 +47,7 @@ namespace DoWhatta.API.Product.Controllers
                 return Bad($"The file type {file.ContentType} does not match its extension {ext}.");
 
             var fileId = Guid.NewGuid().ToString("N");
-            var dir = FolderFor(context.ResolveOrganizationId(User));
+            var dir = store.FolderFor(context.ResolveOrganizationId(User));
             Directory.CreateDirectory(dir);
 
             // Copy to disk, then check the first bytes really are what the extension says.
@@ -59,7 +60,7 @@ namespace DoWhatta.API.Product.Controllers
                 return Bad($"The file content is not a valid {ext} file.");
             }
 
-            var meta = new FileMeta(fileId, name, contentType, file.Length, Owner(), KonnetCaller.From(User).Mobile,
+            var meta = new StoredFile(fileId, name, contentType, file.Length, store.OwnerOf(User), KonnetCaller.From(User).Mobile,
                 Clean(entity), Clean(field), DateTime.UtcNow);
             await System.IO.File.WriteAllTextAsync(Path.Combine(dir, fileId + ".json"), JsonSerializer.Serialize(meta), ct);
 
@@ -69,16 +70,12 @@ namespace DoWhatta.API.Product.Controllers
         [HttpGet("{fileId}")]
         public async Task<IActionResult> Download(string fileId, CancellationToken ct)
         {
-            if (!IsFileId(fileId)) return NotFound();
-            var dir = FolderFor(context.ResolveOrganizationId(User));
-            var metaPath = Path.Combine(dir, fileId + ".json");
-            var dataPath = Path.Combine(dir, fileId + ".bin");
-            if (!System.IO.File.Exists(metaPath) || !System.IO.File.Exists(dataPath)) return NotFound();
-
-            var meta = JsonSerializer.Deserialize<FileMeta>(await System.IO.File.ReadAllTextAsync(metaPath, ct));
+            var orgId = context.ResolveOrganizationId(User);
+            var meta = await store.Find(orgId, fileId, ct);
             if (meta is null) return NotFound();
+            var dataPath = store.DataPath(orgId, fileId);
 
-            var isOwner = Owner() is { } me && me == meta.Owner;
+            var isOwner = store.OwnerOf(User) is { } me && me == meta.Owner;
             if (!isOwner && !KonnetCaller.From(User).IsAdmin)
                 return Problem("You can open only files you uploaded.", statusCode: StatusCodes.Status403Forbidden, title: "Forbidden");
 
@@ -86,16 +83,6 @@ namespace DoWhatta.API.Product.Controllers
             Response.Headers["Cache-Control"] = "private, max-age=300";
             return PhysicalFile(dataPath, meta.ContentType, meta.Name);
         }
-
-        private string FolderFor(long organizationId) =>
-            Path.Combine(config["Files:Root"] is { Length: > 0 } root
-                ? (Path.IsPathRooted(root) ? root : Path.Combine(env.ContentRootPath, root))
-                : Path.Combine(env.ContentRootPath, "App_Data", "files"),
-                organizationId.ToString());
-
-        private string? Owner() => context.ResolvePlatformUserId(User) ?? User.FindFirstValue(ClaimTypes.MobilePhone);
-
-        private static bool IsFileId(string id) => id.Length == 32 && id.All(Uri.IsHexDigit);
 
         private static string Normalize(string contentType) => contentType.Split(';')[0].Trim().Replace("image/jpg", "image/jpeg");
 
@@ -119,8 +106,5 @@ namespace DoWhatta.API.Product.Controllers
         private ObjectResult Bad(string detail) => Problem(detail, statusCode: StatusCodes.Status400BadRequest, title: "Bad Request");
 
         public sealed record UploadedFile(string FileId, string Name, string ContentType, long Size, string Url);
-
-        private sealed record FileMeta(string FileId, string Name, string ContentType, long Size, string? Owner, string? Mobile,
-            string? Entity, string? Field, DateTime UploadedAt);
     }
 }
