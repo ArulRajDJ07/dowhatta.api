@@ -80,11 +80,19 @@ namespace DoWhatta.API.Studio.Publishing.Validation
                 if (string.IsNullOrWhiteSpace(route))
                     Warn("PAGE_ROUTE_MISSING", path, $"Page '{p.PageTitle}' has no route: no menu links to it, it is not its feature's default page with a route, and it has no slug.");
                 else
+                {
                     routeByPage[p.Id] = Normalize(route);
+                    if (route.Contains('{') || route.Contains('}'))
+                    {
+                        if (RouteTemplate.TryParse(route, out var routeError) is null)
+                            Error("PAGE_ROUTE_PARAM_INVALID", path, $"Route '{route}' of page '{p.PageTitle}': {routeError}");
+                    }
+                }
                 CheckJson(p.SaveConfigJson, "SaveConfigJson", path, Error);
                 CheckJson(p.WorkflowJson, "WorkflowJson", path, Error);
             }
-            foreach (var dup in routeByPage.GroupBy(kv => kv.Value, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
+            // Parameter names do not count: "tasks/{id}" and "tasks/{taskId}" are the same route.
+            foreach (var dup in routeByPage.GroupBy(kv => RouteTemplate.TryParse(kv.Value, out _)?.Shape ?? kv.Value, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
                 Error("PAGE_ROUTE_DUPLICATE", string.Join(",", dup.Select(kv => $"page:{kv.Key}")), $"Route '{dup.Key}' resolves to {dup.Count()} pages.");
 
             // Sections and fields
@@ -159,6 +167,8 @@ namespace DoWhatta.API.Studio.Publishing.Validation
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
             if (string.IsNullOrWhiteSpace(product.LandingRoute))
                 Warn("LANDING_ROUTE_MISSING", $"product:{product.Id}", "The product has no landing route; the runtime opens the first menu.");
+            else if (product.LandingRoute.Contains('{'))
+                Error("LANDING_ROUTE_INVALID", $"product:{product.Id}", $"Landing route '{product.LandingRoute}' has parameters; a landing route must be a plain route.");
             else if (!knownRoutes.Contains(Normalize(product.LandingRoute)))
                 Error("LANDING_ROUTE_INVALID", $"product:{product.Id}", $"Landing route '{product.LandingRoute}' does not match any page or menu route.");
 

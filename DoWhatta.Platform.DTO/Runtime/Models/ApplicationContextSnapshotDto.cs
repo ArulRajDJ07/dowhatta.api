@@ -54,6 +54,12 @@ namespace DoWhatta.Platform.DTO.Runtime.Models
         [JsonPropertyName("route")] public string Route { get; set; } = default!;
         /// <summary>Roles that may open the page, directly or through its feature. Empty: open to every signed-in user.</summary>
         [JsonPropertyName("allowedRoles")] public List<string> AllowedRoles { get; set; } = new();
+        /// <summary>Route parameter names when <see cref="Route"/> has placeholders such as "tasks/{id}"; absent otherwise.</summary>
+        [JsonPropertyName("routeParams"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<string>? RouteParams { get; set; }
+        /// <summary>Page-level FeaturePage.SaveConfigJson, passed through as a JSON string. Absent on older snapshots.</summary>
+        [JsonPropertyName("saveConfigJson")] public string? SaveConfigJson { get; set; }
+        /// <summary>Page-level FeaturePage.WorkflowJson (OnSave events, routeRules), passed through as a JSON string.</summary>
+        [JsonPropertyName("workflowJson")] public string? WorkflowJson { get; set; }
         [JsonPropertyName("sections")] public List<SectionDto> Sections { get; set; } = new();
     }
 
