@@ -72,8 +72,21 @@ namespace DoWhatta.API
                 builder.Configuration.GetSection(DoWhatta.API.Features.Onboarding.OnboardingSettings.SectionName));
             builder.Services.AddDistributedMemoryCache();
             builder.Services.AddSingleton(TimeProvider.System);
-            // Swap for an SMS provider once one is chosen.
-            builder.Services.AddScoped<DoWhatta.API.Features.Onboarding.IOtpSender, DoWhatta.API.Features.Onboarding.LoggingOtpSender>();
+            // SMS through Twilio when Twilio:AccountSid, Twilio:AuthToken (Key Vault "Twilio--AuthToken") and a sender are set;
+            // otherwise codes are only logged, which keeps local runs working without Twilio.
+            builder.Services.Configure<DoWhatta.API.Features.Onboarding.TwilioSettings>(
+                builder.Configuration.GetSection(DoWhatta.API.Features.Onboarding.TwilioSettings.SectionName));
+            if (builder.Configuration.GetSection(DoWhatta.API.Features.Onboarding.TwilioSettings.SectionName)
+                    .Get<DoWhatta.API.Features.Onboarding.TwilioSettings>()?.IsConfigured == true)
+            {
+                builder.Services.AddHttpClient<DoWhatta.API.Features.Onboarding.IOtpSender, DoWhatta.API.Features.Onboarding.TwilioOtpSender>(c => c.Timeout = TimeSpan.FromSeconds(15));
+            }
+            else
+            {
+                if (!builder.Environment.IsDevelopment())
+                    Console.WriteLine("WARNING: Twilio is not configured; OTP codes will NOT be delivered by SMS.");
+                builder.Services.AddScoped<DoWhatta.API.Features.Onboarding.IOtpSender, DoWhatta.API.Features.Onboarding.LoggingOtpSender>();
+            }
 
             builder.Services.AddScoped<DoWhattaCodeGenerator>();
 
