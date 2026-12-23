@@ -5,11 +5,11 @@
    1. Admin on Mobile: admin/dashboard was only on the Admin Portal menu, so on Mobile the role landing did not fit.
       Adds a Mobile category "Admin" with one menu "Dashboard" (admin/dashboard) linked to the dashboard page.
       Needs the API of this change too (a user with a role no longer falls back to the onboarding entry page).
-   3. PIN code fields (FieldType 16, MaskedInput, or entity field Pincode): ValidationRulesJson gets
-      {"pattern":"^\\d{6}$","message":"Enter a 6-digit PIN code"} (the stored pattern is ^\d{6}$). Other keys already in
-      the rules are kept; a pattern someone set by hand is not replaced. The API reads "message" for a failed pattern.
-   4. "Noise restriction time" (Apartments.NoiseRestrictionTime is a plain string column, so no schema change): the
-      field becomes a Time field (FieldType 8). It then holds one time such as 22:00:00, not a range like "10 PM - 6 AM".
+   3. PIN code fields, matched by entity field name Pincode only (FieldPartner and Apartments PIN code): ValidationRulesJson
+      gets {"pattern":"^\\d{6}$","message":"Enter a 6-digit PIN code"} (the stored pattern is ^\d{6}$). Other keys
+      already in the rules are kept; a pattern someone set by hand is not replaced. Other masked inputs (for example
+      the onboarding OTP field) are NOT touched: the field type is not used to match. The API reads "message" for a
+      failed pattern. The result sets at the end list the exact fields changed and the untouched masked inputs.
    2. Section 17 (admin/dashboard, "Field partner activity"): adds "list":{"emptyText":"No task locations today"} to its
       WorkflowJson and keeps everything else in it. */
 SET XACT_ABORT ON;
@@ -66,24 +66,22 @@ FROM dbo.PageField fd
 JOIN dbo.PageSection s ON s.Id = fd.PageSectionId AND s.IsDeleted = 0
 JOIN dbo.FeaturePage pg ON pg.Id = s.FeaturePageId AND pg.IsDeleted = 0
 JOIN dbo.ProductFeature f ON f.Id = pg.ProductFeatureId AND f.ProductId = @ProductId AND f.IsDeleted = 0
-WHERE fd.IsDeleted = 0 AND (fd.FieldType = 16 OR fd.EntityFieldName = 'Pincode')
+WHERE fd.IsDeleted = 0 AND fd.EntityFieldName = 'Pincode'
   AND (NULLIF(LTRIM(fd.ValidationRulesJson), N'') IS NULL OR ISJSON(fd.ValidationRulesJson) <> 1
        OR JSON_VALUE(fd.ValidationRulesJson, '$.pattern') IS NULL);
 
-/* ---------- 4. Noise restriction time as a Time field ---------- */
-UPDATE fd SET fd.FieldType = 8, fd.ModifiedAt = @Now
-FROM dbo.PageField fd
-JOIN dbo.PageSection s ON s.Id = fd.PageSectionId AND s.IsDeleted = 0
-JOIN dbo.FeaturePage pg ON pg.Id = s.FeaturePageId AND pg.IsDeleted = 0
-JOIN dbo.ProductFeature f ON f.Id = pg.ProductFeatureId AND f.ProductId = @ProductId AND f.IsDeleted = 0
-WHERE fd.IsDeleted = 0 AND fd.EntityFieldName = 'NoiseRestrictionTime' AND fd.FieldType <> 8;
-
 COMMIT;
 
-SELECT fd.Id, pg.Slug, fd.EntityFieldName, fd.FieldType, fd.ValidationRulesJson
+/* Fields this script changed (PIN code), then the masked inputs it left alone. */
+SELECT 'changed' AS Result, fd.Id, pg.Slug, fd.EntityFieldName, fd.FieldType, fd.ValidationRulesJson
 FROM dbo.PageField fd JOIN dbo.PageSection s ON s.Id = fd.PageSectionId JOIN dbo.FeaturePage pg ON pg.Id = s.FeaturePageId
 JOIN dbo.ProductFeature f ON f.Id = pg.ProductFeatureId AND f.ProductId = @ProductId
-WHERE fd.IsDeleted = 0 AND (fd.FieldType = 16 OR fd.EntityFieldName IN ('Pincode','NoiseRestrictionTime'));
+WHERE fd.IsDeleted = 0 AND fd.EntityFieldName = 'Pincode'
+UNION ALL
+SELECT 'untouched masked input', fd.Id, pg.Slug, fd.EntityFieldName, fd.FieldType, fd.ValidationRulesJson
+FROM dbo.PageField fd JOIN dbo.PageSection s ON s.Id = fd.PageSectionId JOIN dbo.FeaturePage pg ON pg.Id = s.FeaturePageId
+JOIN dbo.ProductFeature f ON f.Id = pg.ProductFeatureId AND f.ProductId = @ProductId
+WHERE fd.IsDeleted = 0 AND fd.FieldType = 16 AND fd.EntityFieldName <> 'Pincode';
 
 SELECT n.Id, n.Platform, n.NavigationType, n.Name, n.Route, n.ParentId FROM dbo.ProductNavigation n
 WHERE n.ProductId = @ProductId AND n.IsDeleted = 0 AND (n.Route = 'admin/dashboard' OR (n.NavigationType = 1 AND n.Name = 'Admin'));
