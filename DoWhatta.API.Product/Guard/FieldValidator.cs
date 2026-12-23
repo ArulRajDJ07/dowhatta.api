@@ -76,7 +76,7 @@ namespace DoWhatta.API.Product.Guard
                     if (Num(rules, "min") is { } min && n < min) Add(key, $"{label} must be at least {min:0.##}");
                     if (Num(rules, "max") is { } max && n > max) Add(key, $"{label} must be at most {max:0.##}");
                 }
-                if ((Str(rules, "pattern") ?? Str(rules, "regex")) is { } pattern && SafeNoMatch(pattern, text)) Add(key, $"{label} is not in the expected format");
+                if ((Str(rules, "pattern") ?? Str(rules, "regex")) is { } pattern && SafeNoMatch(pattern, text)) Add(key, Str(rules, "message") ?? $"{label} is not in the expected format");
                 if (Flag(rules, "email") && !Email.IsMatch(text)) Add(key, "Enter a valid email address");
                 if (Flag(rules, "phone") && !Phone.IsMatch(text)) Add(key, "Enter a valid phone number");
             }

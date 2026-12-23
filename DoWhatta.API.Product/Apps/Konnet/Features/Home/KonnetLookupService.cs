@@ -22,7 +22,7 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
     /// <item><c>apartments</c>: an apartment partner (not admin) gets the apartments whose contact number is theirs;
     /// a brand partner (not admin) gets the apartments listed for booking (latest availability on, not suspended); everyone else gets all.</item>
     /// <item><c>brands</c>: a brand partner (not admin) gets the brands whose phone is theirs; everyone else all.</item>
-    /// <item><c>fieldpartners</c>, <c>events</c>, <c>event-categories</c>, <c>amenities</c>: all.</item>
+    /// <item><c>fieldpartners</c> (self-registered partners without a name appear by mobile number), <c>events</c>, <c>event-categories</c>, <c>amenities</c>: all.</item>
     /// </list>
     /// </summary>
     public sealed class KonnetLookupService(
@@ -34,6 +34,13 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
         IAmenitiesRepository amenities) : IKonnetLookupService, IscopedService
     {
         public IReadOnlyCollection<string> Names { get; } = new[] { "apartments", "brands", "fieldpartners", "events", "event-categories", "amenities" };
+
+        /// <summary>
+        /// A partner who registered through onboarding has no name yet (the draft row has an empty FullName until a later
+        /// screen fills it), so the list shows their mobile number instead of dropping them.
+        /// </summary>
+        private static string PartnerName(DoWhatta.Platform.Entities.FieldPartner p) =>
+            !string.IsNullOrWhiteSpace(p.FullName) ? p.FullName : (!string.IsNullOrWhiteSpace(p.MobileNumber) ? p.MobileNumber : $"Partner {p.Id}");
 
         public async Task<List<LookupItem>?> Get(string name, KonnetCaller caller, CancellationToken ct = default)
         {
@@ -59,9 +66,9 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
                 }
                 case "fieldpartners":
                     return (await fieldPartners.FindAllAsync(p => !p.IsDeleted, ct))
-                        .Where(p => !string.IsNullOrWhiteSpace(p.FullName))
-                        .OrderBy(p => p.FullName)
-                        .Select(p => new LookupItem(p.Id, string.IsNullOrWhiteSpace(p.City) ? p.FullName : $"{p.FullName} ({p.City})"))
+                        .Select(p => (p.Id, Name: PartnerName(p), p.City))
+                        .OrderBy(p => p.Name)
+                        .Select(p => new LookupItem(p.Id, string.IsNullOrWhiteSpace(p.City) ? p.Name : $"{p.Name} ({p.City})"))
                         .ToList();
                 case "events":
                     return (await events.FindAllAsync(e => !e.IsDeleted, ct))
