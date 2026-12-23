@@ -3,6 +3,8 @@ using DoWhatta.API.Product.Apps.Konnet.Features.Apartmentss.Mapper;
 using DoWhatta.API.Product.Apps.Konnet.Features.Events.Mapper;
 using DoWhatta.API.Product.Apps.Konnet.Features.FieldPartners.Mapper;
 using DoWhatta.API.Product.Data;
+using DoWhatta.API.Product.Guard;
+using Microsoft.AspNetCore.Mvc;
 using DoWhatta.API.Product.Runtime.Store;
 using DoWhatta.API.Product.Security;
 using DoWhatta.API.Product.Security.Authorization;
@@ -83,6 +85,14 @@ namespace DoWhatta.API
 
            
 
+            // Server-side re-check of every write: caller, tenant, role and the published field rules (see WriteGuardFilter).
+            builder.Services.AddScoped<WriteGuardFilter>();
+            builder.Services.Configure<MvcOptions>(o =>
+            {
+                o.Filters.AddService<WriteGuardFilter>(order: -100);
+                o.Filters.Add<ProblemShapingFilter>();
+            });
+
             builder.Services.AddScoped<DoWhattaCodeGenerator>();
             // Yet to Implement Signar 
             // Yet to Implement Caching 
@@ -102,6 +112,7 @@ namespace DoWhatta.API
             }
 
 
+            app.UseProductExceptionHandler();
             app.UseCors("AllowBlazorClient");
             app.ConfigureApplication();
             // yet to implement NotificationHub 
