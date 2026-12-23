@@ -5,6 +5,11 @@
    1. Admin on Mobile: admin/dashboard was only on the Admin Portal menu, so on Mobile the role landing did not fit.
       Adds a Mobile category "Admin" with one menu "Dashboard" (admin/dashboard) linked to the dashboard page.
       Needs the API of this change too (a user with a role no longer falls back to the onboarding entry page).
+   3. PIN code fields (FieldType 16, MaskedInput, or entity field Pincode): ValidationRulesJson gets
+      {"pattern":"^\\d{6}$","message":"Enter a 6-digit PIN code"} (the stored pattern is ^\d{6}$). Other keys already in
+      the rules are kept; a pattern someone set by hand is not replaced. The API reads "message" for a failed pattern.
+   4. "Noise restriction time" (Apartments.NoiseRestrictionTime is a plain string column, so no schema change): the
+      field becomes a Time field (FieldType 8). It then holds one time such as 22:00:00, not a range like "10 PM - 6 AM".
    2. Section 17 (admin/dashboard, "Field partner activity"): adds "list":{"emptyText":"No task locations today"} to its
       WorkflowJson and keeps everything else in it. */
 SET XACT_ABORT ON;
@@ -50,7 +55,35 @@ SET WorkflowJson = CASE WHEN JSON_QUERY(WorkflowJson, '$.list') IS NULL
     ModifiedAt = @Now
 WHERE Id = 17 AND ISNULL(JSON_VALUE(WorkflowJson, '$.list.emptyText'), N'') <> N'No task locations today';
 
+/* ---------- 3. PIN code rules ---------- */
+DECLARE @pinRule nvarchar(max) = N'{"pattern":"^\d{6}$","message":"Enter a 6-digit PIN code"}';
+UPDATE fd SET fd.ValidationRulesJson =
+    CASE WHEN NULLIF(LTRIM(fd.ValidationRulesJson), N'') IS NULL OR ISJSON(fd.ValidationRulesJson) <> 1 THEN @pinRule
+         ELSE JSON_MODIFY(JSON_MODIFY(fd.ValidationRulesJson, '$.pattern', JSON_VALUE(@pinRule, '$.pattern')),
+                          '$.message', JSON_VALUE(@pinRule, '$.message')) END,
+    fd.ModifiedAt = @Now
+FROM dbo.PageField fd
+JOIN dbo.PageSection s ON s.Id = fd.PageSectionId AND s.IsDeleted = 0
+JOIN dbo.FeaturePage pg ON pg.Id = s.FeaturePageId AND pg.IsDeleted = 0
+JOIN dbo.ProductFeature f ON f.Id = pg.ProductFeatureId AND f.ProductId = @ProductId AND f.IsDeleted = 0
+WHERE fd.IsDeleted = 0 AND (fd.FieldType = 16 OR fd.EntityFieldName = 'Pincode')
+  AND (NULLIF(LTRIM(fd.ValidationRulesJson), N'') IS NULL OR ISJSON(fd.ValidationRulesJson) <> 1
+       OR JSON_VALUE(fd.ValidationRulesJson, '$.pattern') IS NULL);
+
+/* ---------- 4. Noise restriction time as a Time field ---------- */
+UPDATE fd SET fd.FieldType = 8, fd.ModifiedAt = @Now
+FROM dbo.PageField fd
+JOIN dbo.PageSection s ON s.Id = fd.PageSectionId AND s.IsDeleted = 0
+JOIN dbo.FeaturePage pg ON pg.Id = s.FeaturePageId AND pg.IsDeleted = 0
+JOIN dbo.ProductFeature f ON f.Id = pg.ProductFeatureId AND f.ProductId = @ProductId AND f.IsDeleted = 0
+WHERE fd.IsDeleted = 0 AND fd.EntityFieldName = 'NoiseRestrictionTime' AND fd.FieldType <> 8;
+
 COMMIT;
+
+SELECT fd.Id, pg.Slug, fd.EntityFieldName, fd.FieldType, fd.ValidationRulesJson
+FROM dbo.PageField fd JOIN dbo.PageSection s ON s.Id = fd.PageSectionId JOIN dbo.FeaturePage pg ON pg.Id = s.FeaturePageId
+JOIN dbo.ProductFeature f ON f.Id = pg.ProductFeatureId AND f.ProductId = @ProductId
+WHERE fd.IsDeleted = 0 AND (fd.FieldType = 16 OR fd.EntityFieldName IN ('Pincode','NoiseRestrictionTime'));
 
 SELECT n.Id, n.Platform, n.NavigationType, n.Name, n.Route, n.ParentId FROM dbo.ProductNavigation n
 WHERE n.ProductId = @ProductId AND n.IsDeleted = 0 AND (n.Route = 'admin/dashboard' OR (n.NavigationType = 1 AND n.Name = 'Admin'));
