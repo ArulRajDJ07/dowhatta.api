@@ -123,6 +123,11 @@ namespace DoWhatta.API.Product.Runtime.Store
                                     ?? p.Slug
                                     ?? string.Empty,
                             AllowedRoles = PageRoles(p),
+                            RouteParams = RouteParamsOf(pageRoutes.GetValueOrDefault(p.Id)
+                                    ?? (f.DefaultPageId == p.Id && !string.IsNullOrWhiteSpace(f.DefaultRoute) ? f.DefaultRoute : null)
+                                    ?? p.Slug),
+                            SaveConfigJson = string.IsNullOrWhiteSpace(p.SaveConfigJson) ? null : p.SaveConfigJson,
+                            WorkflowJson = string.IsNullOrWhiteSpace(p.WorkflowJson) ? null : p.WorkflowJson,
                             Sections = MapSections(payload, p.Id)
                         })
                         .ToList()
@@ -179,6 +184,11 @@ namespace DoWhatta.API.Product.Runtime.Store
                 }
             };
         }
+
+        private static List<string>? RouteParamsOf(string? route) =>
+            route is not null && route.Contains('{') && RouteTemplate.TryParse(route, out _) is { HasParameters: true } t
+                ? t.Parameters.ToList()
+                : null;
 
         // The page a menu item opens: its FeaturePageId when set; otherwise the active page of the same feature whose
         // slug equals the menu route (menus created before FeaturePageId existed carry only feature and route).

@@ -40,6 +40,27 @@ namespace DoWhatta.API.Product.Controllers.Konnet
         }
 
         /// <summary>
+        /// One task, in the shape of a "mine" row. 404 when it does not exist; 403 when a non-admin asks for another
+        /// field partner's task (same rule as the status change).
+        /// </summary>
+        [HttpGet("{id:int}")]
+        public async Task<ActionResult<HomeTask>> GetById(int id, CancellationToken ct)
+        {
+            var task = await tasks.FindByIdAsync(id, ct);
+            if (task is null) return NotFound();
+
+            var caller = KonnetCaller.From(User);
+            if (!caller.IsAdmin)
+            {
+                var partner = await home.FindFieldPartner(caller, ct);
+                if (partner is null || partner.Id != task.FieldPartnerId)
+                    return Problem("You can see only your own tasks.", statusCode: StatusCodes.Status403Forbidden, title: "Forbidden");
+            }
+            var row = (await home.MyTasksFor(task.FieldPartnerId, ct)).FirstOrDefault(t => t.Id == task.Id);
+            return row is null ? NotFound() : row;
+        }
+
+        /// <summary>
         /// Moves a task on (Pending, In Progress, Check-in, Completed), optionally with notes. A field partner may change
         /// only their own tasks; Admin may change any.
         /// </summary>

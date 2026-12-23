@@ -1,3 +1,4 @@
+using DoWhatta.Platform.DTO.Runtime.Metadata;
 using DoWhatta.Platform.Core.Runtime.Abstractions;
 using DoWhatta.Platform.Core.Runtime.Exceptions;
 using DoWhatta.Platform.Core.Runtime.Settings;
@@ -269,7 +270,13 @@ namespace DoWhatta.Platform.Core.Runtime.Services
 
             /// <summary>The page reached by <paramref name="route"/>, when the user may open it.</summary>
             public bool CanOpenRoute(string route) =>
-                _pages.Values.Any(p => string.Equals(p.Route?.Trim('/'), route.Trim('/'), StringComparison.OrdinalIgnoreCase) && CanSeePage(p));
+                _pages.Values.Any(p => RouteMatches(p.Route, route) && CanSeePage(p));
+
+            // A page route may carry parameters ("partner-tasks/{id}"); a plain route matches only itself, as before.
+            private static bool RouteMatches(string? pageRoute, string route) =>
+                string.Equals(pageRoute?.Trim('/'), route.Trim('/'), StringComparison.OrdinalIgnoreCase)
+                || (pageRoute is not null && pageRoute.Contains('{')
+                    && RouteTemplate.TryParse(pageRoute, out _) is { } t && t.Matches(route));
 
             /// <summary>Visible when the user holds the whole feature, or may open at least one of its pages.</summary>
             public bool CanSeeFeature(FeatureDto feature)
