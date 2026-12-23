@@ -83,3 +83,27 @@ namespace DoWhatta.API.Features.Onboarding
             e164.Length > 4 ? new string('*', e164.Length - 4) + e164[^4..] : "****";
     }
 }
+
+namespace DoWhatta.API.Features.Onboarding
+{
+    public static class OtpSenderRegistration
+    {
+        /// <summary>Twilio when fully configured, otherwise the log-only sender so local runs work without it.</summary>
+        public static IServiceCollection AddOtpSender(IServiceCollection services, IConfiguration config, bool isDevelopment)
+        {
+            var section = config.GetSection(TwilioSettings.SectionName);
+            services.Configure<TwilioSettings>(section);
+            if (section.Get<TwilioSettings>()?.IsConfigured == true)
+            {
+                services.AddHttpClient<IOtpSender, TwilioOtpSender>(c => c.Timeout = TimeSpan.FromSeconds(15));
+            }
+            else
+            {
+                if (!isDevelopment)
+                    Console.WriteLine("WARNING: Twilio is not configured; OTP codes will NOT be delivered by SMS.");
+                services.AddScoped<IOtpSender, LoggingOtpSender>();
+            }
+            return services;
+        }
+    }
+}
