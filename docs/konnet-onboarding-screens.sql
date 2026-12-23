@@ -60,6 +60,24 @@ WHERE pg.ProductFeatureId = @FeatureId AND pg.IsDeleted = 0
   AND pg.Slug IN ('onboarding/welcome','onboarding/role','onboarding/mobile','onboarding/otp','onboarding/vehicle','onboarding/city','onboarding/documents','onboarding/complete');
 IF (SELECT COUNT(*) FROM @pages) <> 8 THROW 50005, 'Expected 8 onboarding pages after creating the new ones', 1;
 
+/* ---------- 1b. Access. After OTP the signed-in user is a Field Partner, and a page that has role rows is "No access"
+   to a role without one. Only Field Partners go past OTP, so only they get the pages after it: vehicle, city and
+   documents (they save, so edit) and complete (view). Welcome, role, mobile and otp are before sign-in and stay open.
+   A role that already has a whole-feature grant or a row for the page is not narrowed; a view-only row on a
+   saving page is raised to edit. ---------- */
+INSERT dbo.ProductRoleAccess (ProductRoleId, ProductFeatureId, FeaturePageId, CanEdit, CreatedAt)
+SELECT r.Id, @FeatureId, p.Id, CASE WHEN p.Slug = 'onboarding/complete' THEN 0 ELSE 1 END, @Now
+FROM dbo.ProductRole r
+JOIN @pages p ON p.Slug IN ('onboarding/vehicle','onboarding/city','onboarding/documents','onboarding/complete')
+WHERE r.ProductId = @ProductId AND r.IsDeleted = 0 AND r.RoleKey = 'FieldPartner'
+  AND NOT EXISTS (SELECT 1 FROM dbo.ProductRoleAccess a WHERE a.ProductRoleId = r.Id AND a.ProductFeatureId = @FeatureId AND (a.FeaturePageId IS NULL OR a.FeaturePageId = 0 OR a.FeaturePageId = p.Id));
+
+UPDATE a SET a.CanEdit = 1, a.ModifiedAt = @Now
+FROM dbo.ProductRoleAccess a
+JOIN dbo.ProductRole r ON r.Id = a.ProductRoleId AND r.ProductId = @ProductId AND r.RoleKey = 'FieldPartner' AND r.IsDeleted = 0
+JOIN @pages p ON p.Id = a.FeaturePageId AND p.Slug IN ('onboarding/vehicle','onboarding/city','onboarding/documents')
+WHERE a.CanEdit = 0;
+
 /* ---------- 2. Sections and fields ---------- */
 DECLARE @newSections TABLE (Slug nvarchar(256), Title nvarchar(256), EntityName nvarchar(256));
 INSERT @newSections VALUES ('onboarding/vehicle','Vehicle','FieldPartner'), ('onboarding/city','City','FieldPartner');
