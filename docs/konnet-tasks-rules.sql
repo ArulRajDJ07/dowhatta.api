@@ -5,7 +5,7 @@
 SET XACT_ABORT ON;
 BEGIN TRAN;
 
-IF NOT EXISTS (SELECT 1 FROM PageSection WHERE Id = 19 AND PageId = 11)
+IF NOT EXISTS (SELECT 1 FROM PageSection WHERE Id = 19 AND FeaturePageId = 11)
 BEGIN
     RAISERROR('PageSection 19 on page 11 not found; nothing changed.', 16, 1);
     ROLLBACK;

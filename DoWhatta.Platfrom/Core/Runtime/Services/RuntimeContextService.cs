@@ -114,6 +114,7 @@ namespace DoWhatta.Platform.Core.Runtime.Services
             try
             {
                 landing = ResolveRoleLanding(snapshot, navItems, platform, roleKeys, access)
+                          ?? RoleFallbackLanding(snapshot, navItems, roleKeys)
                           ?? ResolveLanding(snapshot, navItems, platform);
             }
             catch (SnapshotValidationException) when (access.Enforced && navItems.Count == 0)
@@ -314,6 +315,24 @@ namespace DoWhatta.Platform.Core.Runtime.Services
                 if (SuitsPlatform(snapshot, navItems, platform, route)) return route;
             }
             return null;
+        }
+
+        /// <summary>
+        /// For a user who holds a role of this product but whose role has no landing page on this platform (e.g. Admin on
+        /// Mobile when the dashboard is a Portal menu): the product landing route when a menu of the platform leads there,
+        /// otherwise the first menu page the user may open. Never the entry screen (onboarding), which is for users with no
+        /// role yet. Null for a user with no role, or when there is no menu, so the usual landing rules apply.
+        /// </summary>
+        public static string? RoleFallbackLanding(ApplicationContextSnapshotDto snapshot, List<NavigationItemDto> navItems, IReadOnlyCollection<string> roleKeys)
+        {
+            var held = new HashSet<string>(roleKeys, StringComparer.OrdinalIgnoreCase);
+            if (!snapshot.Roles.Any(r => held.Contains(r.RoleKey))) return null;
+
+            var landing = snapshot.LandingRoute?.Trim('/');
+            if (!string.IsNullOrWhiteSpace(landing)
+                && navItems.FirstOrDefault(i => string.Equals(i.Route?.Trim('/'), landing, StringComparison.OrdinalIgnoreCase)) is { } hit)
+                return hit.Route;
+            return navItems.FirstOrDefault(i => !string.IsNullOrWhiteSpace(i.Route))?.Route;
         }
 
         private static bool SuitsPlatform(ApplicationContextSnapshotDto snapshot, List<NavigationItemDto> navItems, string? platform, string route)
