@@ -37,10 +37,25 @@ using Microsoft.AspNetCore.Authorization;
 
         /// <summary>Adds an apartment. When a field partner adds it, it is recorded as theirs (FieldPartnerID), so it shows on their home.</summary>
         [HttpPost]
-        public async Task<ApartmentsResponse> Create([FromBody] AddApartmentsRequest request, CancellationToken ct)
+        public async Task<ActionResult<ApartmentsResponse>> Create([FromBody] AddApartmentsRequest request, CancellationToken ct)
         {
+            var caller = KonnetCaller.From(User);
+            var partner = await home.FindFieldPartner(caller, ct);
+
+            // Nothing may be saved that its creator could not see afterwards: "mine" finds an apartment by the adding
+            // field partner (FieldPartnerID) or by the signed-in number as contact number. Admin sees all apartments.
+            if (!caller.IsAdmin && partner is null)
+            {
+                if (caller.Mobile is null)
+                    return Problem("Sign in with your mobile number (OTP) first.", statusCode: StatusCodes.Status403Forbidden, title: "Forbidden");
+                if (string.IsNullOrWhiteSpace(request.ContactNumber))
+                    request.ContactNumber = caller.Mobile;   // an apartment partner's own apartment
+                else if (!caller.IsMine(request.ContactNumber))
+                    return Problem("There is no field partner profile for your number, so this apartment would not show in My Apartments. Finish your profile, or use your own number as the contact number.",
+                        statusCode: StatusCodes.Status409Conflict, title: "Conflict");
+            }
+
             var created = await mediator.Send(new AddApartmentsCommand(request));
-            var partner = await home.FindFieldPartner(KonnetCaller.From(User), ct);
             if (partner is null || created is null) return created!;
 
             var entity = await apartments.FindByIdAsync(created.Id, ct);

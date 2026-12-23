@@ -39,16 +39,21 @@ namespace DoWhatta.Platform.DTO.Features.Apartmentss.Models
         public bool IsBookingAdvanceRequired { get; set; }
 
 
-        public decimal BookingCharges { get; set; }
+        /// <summary>Optional: empty or missing is stored as 0.</summary>
+        [System.Text.Json.Serialization.JsonConverter(typeof(EmptyAsNullConverter<decimal>))]
+        public decimal? BookingCharges { get; set; }
 
-        [Required]
-        public int BookingWindowDays { get; set; }
+        /// <summary>Optional: empty or missing is stored as 0.</summary>
+        [System.Text.Json.Serialization.JsonConverter(typeof(EmptyAsNullConverter<int>))]
+        public int? BookingWindowDays { get; set; }
 
 
         public string? NoiseRestrictionTime { get; set; }
 
 
-        public int MaxVisitorsAllowed { get; set; }
+        /// <summary>Optional: empty or missing is stored as 0.</summary>
+        [System.Text.Json.Serialization.JsonConverter(typeof(EmptyAsNullConverter<int>))]
+        public int? MaxVisitorsAllowed { get; set; }
 
 
         public string? SecurityProtocols { get; set; }
