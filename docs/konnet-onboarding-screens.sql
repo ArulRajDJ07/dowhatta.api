@@ -76,7 +76,7 @@ DECLARE @fields TABLE (Slug nvarchar(256), Section nvarchar(256), EntityFieldNam
 INSERT @fields VALUES
  ('onboarding/vehicle','Vehicle','VehicleType','Vehicle',22,NULL,N'[{"value":"Bike","text":"Bike","description":"Driving license required","icon":"fa fa-motorcycle"},{"value":"Electric Bike","text":"Electric Bike","icon":"fa fa-bicycle-electric"},{"value":"No Vehicle","text":"No Vehicle","icon":"fa fa-ban"}]',NULL,NULL,1),
  ('onboarding/city','City','City','City',22,NULL,N'[{"value":"Madurai","text":"Madurai"},{"value":"Mumbai","text":"Mumbai"},{"value":"Indore","text":"Indore"},{"value":"Chennai","text":"Chennai"},{"value":"Other","text":"Other","description":"(Enter manually)","freeText":true,"placeholder":"Enter your city"}]',NULL,NULL,1),
- ('onboarding/documents','Documents','PanCard','PAN Card',30,NULL,N'{"icon":"fa fa-id-card","accept":"image/jpeg,image/png,application/pdf"}',N'{"accept":[".jpg",".jpeg",".png",".pdf"],"maxSizeMb":5}',NULL,1),
+ ('onboarding/documents','Documents','PanCard','PAN Card',30,N'PAN card required',N'{"icon":"fa fa-id-card","accept":"image/jpeg,image/png,application/pdf"}',N'{"accept":[".jpg",".jpeg",".png",".pdf"],"maxSizeMb":5}',NULL,1),
  ('onboarding/documents','Documents','ProfilePhoto','Upload Photo',30,N'Clear photo required',N'{"icon":"fa fa-camera","accept":"image/jpeg,image/png"}',N'{"accept":[".jpg",".jpeg",".png"],"maxSizeMb":5}',NULL,2),
  ('onboarding/documents','Documents','DrivingLicense','Driving License',30,N'Driving license required',N'{"icon":"fa fa-id-card","accept":"image/jpeg,image/png,application/pdf"}',N'{"accept":[".jpg",".jpeg",".png",".pdf"],"maxSizeMb":5}',N'{{Session.VehicleType}} == ''Bike''',3);
 
@@ -102,6 +102,13 @@ WHERE ISNULL(fd.FieldName, N'') <> f.FieldName OR fd.FieldType <> f.FieldType OR
    OR ISNULL(fd.OptionsJson, N'') <> ISNULL(f.OptionsJson, N'') OR ISNULL(fd.ValidationRulesJson, N'') <> ISNULL(f.ValidationRulesJson, N'')
    OR ISNULL(fd.RenderConditionExpression, N'') <> ISNULL(f.RenderCondition, N'') OR ISNULL(fd.DisplayOrder, -1) <> f.DisplayOrder
    OR fd.IsRequired = 0 OR fd.IsVisible = 0;
+
+/* Label only: the mobile field is bound by EntityFieldName PhoneNumber, so renaming "Phone number" changes nothing else. */
+UPDATE fd SET fd.FieldName = N'Mobile Number', fd.ModifiedAt = @Now
+FROM dbo.PageField fd
+JOIN dbo.PageSection s ON s.Id = fd.PageSectionId AND s.IsDeleted = 0
+JOIN dbo.FeaturePage pg ON pg.Id = s.FeaturePageId AND pg.Slug = 'onboarding/mobile'
+WHERE fd.IsDeleted = 0 AND fd.EntityFieldName = 'PhoneNumber' AND ISNULL(fd.FieldName, N'') <> N'Mobile Number';
 
 /* ---------- 3. Role choices (the field exists since v5) ---------- */
 UPDATE fd SET fd.OptionsJson = N'[{"value":"FieldPartner","text":"Field Partner","description":"Work on the ground and connect with local places","icon":"fa fa-user-tie"},{"value":"ApartmentPartner","text":"Apartment Partner","description":"List your apartment or society to host promotions","icon":"fa fa-building"},{"value":"BrandPartner","text":"Brand Partner","description":"Create campaigns and promote your brand locally","icon":"fa fa-bullhorn"}]', fd.ModifiedAt = @Now
