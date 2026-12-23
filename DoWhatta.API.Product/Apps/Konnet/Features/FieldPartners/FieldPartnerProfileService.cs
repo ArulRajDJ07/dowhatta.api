@@ -22,6 +22,9 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.FieldPartners
 
         /// <summary>Creates the signed-in partner's record on first save, then changes only the fields present.</summary>
         Task<FieldPartnerProfileResponse> PatchMine(string mobileNumber, JsonElement changes, CancellationToken ct = default);
+
+        /// <summary>Sets Pending, Approved or Rejected. Callers must already have checked that the caller is an Admin.</summary>
+        Task<FieldPartnerResponse> SetApprovalStatus(int id, string status, CancellationToken ct = default);
     }
 
     /// <summary>
@@ -36,7 +39,8 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.FieldPartners
         private static readonly HashSet<string> NotPatchable = new(StringComparer.OrdinalIgnoreCase)
         {
             nameof(FieldPartner.Id), nameof(FieldPartner.OrganizationId), nameof(FieldPartner.IsDeleted),
-            nameof(FieldPartner.CreatedAt), nameof(FieldPartner.ModifiedAt), nameof(FieldPartner.ModifiedBy)
+            nameof(FieldPartner.CreatedAt), nameof(FieldPartner.ModifiedAt), nameof(FieldPartner.ModifiedBy),
+            nameof(FieldPartner.ApprovalStatus)   // only the Admin approve / reject endpoints change it
         };
 
         private static readonly Dictionary<string, PropertyInfo> Patchable = typeof(FieldPartner)
@@ -51,6 +55,13 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.FieldPartners
             var partner = await repository.FindByIdAsync(id, ct) ?? throw new KeyNotFoundException($"Field partner {id} not found.");
             Apply(partner, changes, lockMobile: false);
             return ToResponse(await repository.UpdateAsync(partner, ct));
+        }
+
+        public async Task<FieldPartnerResponse> SetApprovalStatus(int id, string status, CancellationToken ct = default)
+        {
+            var partner = await repository.FindByIdAsync(id, ct) ?? throw new KeyNotFoundException($"Field partner {id} not found.");
+            partner.ApprovalStatus = status;
+            return mapper.Map<FieldPartnerResponse>(await repository.UpdateAsync(partner, ct));
         }
 
         public async Task<FieldPartnerProfileResponse?> GetMine(string mobileNumber, CancellationToken ct = default)

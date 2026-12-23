@@ -48,6 +48,8 @@ namespace DoWhatta.API.Product.Data.Konnet.Configuration
 
         builder.Property(x => x.PanCard).HasMaxLength(500);
 
+        builder.Property(x => x.ApprovalStatus).HasMaxLength(20);
+
         builder.Property(x => x.RCBook);
 
         builder.Property(x => x.AccountHolderName);

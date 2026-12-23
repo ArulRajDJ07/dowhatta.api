@@ -5,6 +5,7 @@ using System.Text.Json;
 using DoWhatta.API.Product.Apps.Konnet.Features.FieldPartners.Query;
 using DoWhatta.Platform.DTO.Features.FieldPartners.Models;
 using MediatR;
+using DoWhatta.Platform.Entities;
 using Microsoft.AspNetCore.Mvc;
 
 using Microsoft.AspNetCore.Authorization;
@@ -21,9 +22,28 @@ using Microsoft.AspNetCore.Authorization;
         public async Task<List<FieldPartnerResponse>> GetAll() =>
             await mediator.Send(new FindAllFieldPartnerQuery());
 
+        /// <summary>Adds a partner. A partner an Admin adds is approved at once; self-registered partners start Pending.</summary>
         [HttpPost]
-        public async Task<FieldPartnerResponse> Create([FromBody] AddFieldPartnerRequest request) =>
-            await mediator.Send(new AddFieldPartnerCommand(request));
+        public async Task<FieldPartnerResponse> Create([FromBody] AddFieldPartnerRequest request, CancellationToken ct)
+        {
+            var created = await mediator.Send(new AddFieldPartnerCommand(request));
+            return await profiles.SetApprovalStatus(created.Id, ApprovalStatuses.Approved, ct);
+        }
+
+        /// <summary>Approves a partner so they can be given tasks. Admin only.</summary>
+        [HttpPost("{id:int}/approve")]
+        public Task<ActionResult<FieldPartnerResponse>> Approve(int id, CancellationToken ct) => SetStatus(id, ApprovalStatuses.Approved, ct);
+
+        /// <summary>Rejects a partner. Admin only.</summary>
+        [HttpPost("{id:int}/reject")]
+        public Task<ActionResult<FieldPartnerResponse>> Reject(int id, CancellationToken ct) => SetStatus(id, ApprovalStatuses.Rejected, ct);
+
+        private async Task<ActionResult<FieldPartnerResponse>> SetStatus(int id, string status, CancellationToken ct)
+        {
+            if (!DoWhatta.API.Product.Apps.Konnet.Features.Home.KonnetCaller.From(User).IsAdmin)
+                return Problem("Only an Admin can approve or reject partners.", statusCode: StatusCodes.Status403Forbidden, title: "Forbidden");
+            return await profiles.SetApprovalStatus(id, status, ct);
+        }
 
         [HttpPut("{id}")]
         public async Task<FieldPartnerResponse> Update(int id, [FromBody] AddFieldPartnerRequest request)

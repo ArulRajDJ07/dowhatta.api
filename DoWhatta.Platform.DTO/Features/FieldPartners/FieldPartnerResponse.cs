@@ -38,6 +38,9 @@ namespace DoWhatta.Platform.DTO.Features.FieldPartners.Models
 
         public string? PanCard { get; set; }
 
+        /// <summary>Pending, Approved or Rejected.</summary>
+        public string ApprovalStatus { get; set; } = "Approved";
+
         public string? RCBook { get; set; }
 
         public string AccountHolderName { get; set; }

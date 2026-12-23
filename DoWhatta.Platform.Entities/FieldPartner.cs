@@ -56,6 +56,13 @@ namespace DoWhatta.Platform.Entities
         [Required]
         public string DrivingLicense { get; set; }
 
+        /// <summary>
+        /// Pending (self-registered, waiting for an Admin), Approved or Rejected. Set only by the Admin approve and reject
+        /// endpoints (and Approved for partners an Admin adds); a partner cannot change it through PATCH me.
+        /// </summary>
+        [MaxLength(20)]
+        public string ApprovalStatus { get; set; } = ApprovalStatuses.Pending;
+
         /// <summary>File id (see api/product/files) of the PAN card. Optional: partners registered before it was asked for have none.</summary>
         [MaxLength(500)]
         public string? PanCard { get; set; }

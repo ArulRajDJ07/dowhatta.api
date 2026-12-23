@@ -2,6 +2,7 @@ using DoWhatta.API.Product.Apps.Konnet.Features.Home;
 using DoWhatta.API.Product.Apps.Konnet.Features.PartnerTasks;
 using DoWhatta.API.Product.Data.Konnet.Repositories.Interfaces;
 using DoWhatta.Platform.DTO.Features.PartnerTasks.Models;
+using DoWhatta.Platform.Entities;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -11,7 +12,7 @@ namespace DoWhatta.API.Product.Controllers.Konnet
     [Authorize]
     [Route("api/product/[controller]")]
     [ApiController]
-    public class PartnerTaskController(IMediator mediator, IKonnetHomeService home, IPartnerTaskRepository tasks) : ControllerBase
+    public class PartnerTaskController(IMediator mediator, IKonnetHomeService home, IPartnerTaskRepository tasks, IFieldPartnerRepository partners) : ControllerBase
     {
         /// <summary>Allowed task statuses, as the Add Task page lists them.</summary>
         public static readonly string[] Statuses = { "Pending", "In Progress", "Check-in", "Completed" };
@@ -20,14 +21,28 @@ namespace DoWhatta.API.Product.Controllers.Konnet
             await mediator.Send(new FindAllPartnerTaskQuery());
 
         [HttpPost]
-        public async Task<PartnerTaskResponse> Create([FromBody] AddPartnerTaskRequest request) =>
-            await mediator.Send(new AddPartnerTaskCommand(request));
+        public async Task<ActionResult<PartnerTaskResponse>> Create([FromBody] AddPartnerTaskRequest request, CancellationToken ct)
+        {
+            if (await NotApproved(request.FieldPartnerId, ct) is { } refused) return refused;
+            return await mediator.Send(new AddPartnerTaskCommand(request), ct);
+        }
 
         [HttpPut("{id}")]
-        public async Task<PartnerTaskResponse> Update(int id, [FromBody] AddPartnerTaskRequest request)
+        public async Task<ActionResult<PartnerTaskResponse>> Update(int id, [FromBody] AddPartnerTaskRequest request, CancellationToken ct)
         {
+            if (await NotApproved(request.FieldPartnerId, ct) is { } refused) return refused;
             request.Id = id;
-            return await mediator.Send(new UpdatePartnerTaskCommand(request));
+            return await mediator.Send(new UpdatePartnerTaskCommand(request), ct);
+        }
+
+        /// <summary>A task can be given only to an approved field partner of this organization.</summary>
+        private async Task<ActionResult?> NotApproved(int fieldPartnerId, CancellationToken ct)
+        {
+            var partner = (await partners.FindAllAsync(p => p.Id == fieldPartnerId && !p.IsDeleted, ct)).FirstOrDefault();
+            if (partner is not null && partner.ApprovalStatus == ApprovalStatuses.Approved) return null;
+            return ValidationProblem(new ValidationProblemDetails(new Dictionary<string, string[]>
+                { [nameof(AddPartnerTaskRequest.FieldPartnerId)] = ["Choose an approved field partner"] })
+                { Status = StatusCodes.Status400BadRequest, Title = "One or more validation errors occurred." });
         }
 
         /// <summary>The signed-in field partner's own tasks (found by the mobile number in the token).</summary>
