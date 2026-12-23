@@ -76,9 +76,9 @@ DECLARE @fields TABLE (Slug nvarchar(256), Section nvarchar(256), EntityFieldNam
 INSERT @fields VALUES
  ('onboarding/vehicle','Vehicle','VehicleType','Vehicle',22,NULL,N'[{"value":"Bike","text":"Bike","description":"Driving license required","icon":"fa fa-motorcycle"},{"value":"Electric Bike","text":"Electric Bike","icon":"fa fa-bicycle-electric"},{"value":"No Vehicle","text":"No Vehicle","icon":"fa fa-ban"}]',NULL,NULL,1),
  ('onboarding/city','City','City','City',22,NULL,N'[{"value":"Madurai","text":"Madurai"},{"value":"Mumbai","text":"Mumbai"},{"value":"Indore","text":"Indore"},{"value":"Chennai","text":"Chennai"},{"value":"Other","text":"Other","description":"(Enter manually)","freeText":true,"placeholder":"Enter your city"}]',NULL,NULL,1),
- ('onboarding/documents','Documents','PanCard','PAN Card',30,NULL,N'{"icon":"fa fa-id-card","accept":"image/*,.pdf"}',N'{"accept":[".jpg",".jpeg",".png",".pdf"],"maxSizeMb":5}',NULL,1),
- ('onboarding/documents','Documents','ProfilePhoto','Upload Photo',30,N'Clear photo required',N'{"icon":"fa fa-camera","accept":"image/*"}',N'{"accept":[".jpg",".jpeg",".png"],"maxSizeMb":5}',NULL,2),
- ('onboarding/documents','Documents','DrivingLicense','Driving License',30,N'Driving license required',N'{"icon":"fa fa-id-card","accept":"image/*,.pdf"}',N'{"accept":[".jpg",".jpeg",".png",".pdf"],"maxSizeMb":5}',N'{{Session.VehicleType}} == ''Bike''',3);
+ ('onboarding/documents','Documents','PanCard','PAN Card',30,NULL,N'{"icon":"fa fa-id-card","accept":"image/jpeg,image/png,application/pdf"}',N'{"accept":[".jpg",".jpeg",".png",".pdf"],"maxSizeMb":5}',NULL,1),
+ ('onboarding/documents','Documents','ProfilePhoto','Upload Photo',30,N'Clear photo required',N'{"icon":"fa fa-camera","accept":"image/jpeg,image/png"}',N'{"accept":[".jpg",".jpeg",".png"],"maxSizeMb":5}',NULL,2),
+ ('onboarding/documents','Documents','DrivingLicense','Driving License',30,N'Driving license required',N'{"icon":"fa fa-id-card","accept":"image/jpeg,image/png,application/pdf"}',N'{"accept":[".jpg",".jpeg",".png",".pdf"],"maxSizeMb":5}',N'{{Session.VehicleType}} == ''Bike''',3);
 
 
 INSERT dbo.PageField (PageSectionId, FieldName, FieldType, EntityFieldName, Tooltip, OptionsJson, ValidationRulesJson, RenderConditionExpression,
