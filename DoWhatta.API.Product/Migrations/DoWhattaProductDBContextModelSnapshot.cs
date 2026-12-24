@@ -416,6 +416,11 @@ namespace DoWhatta.API.Product.Migrations
 
                     b.HasIndex("OrganizationId", "EventId");
 
+                    b.HasIndex("OrganizationId", "ApartmentId", "BookingDate", "TimeSlot")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Booking_LiveSlot")
+                        .HasFilter("[Status] <> 'Cancelled'");
+
                     b.ToTable("Booking", (string)null);
                 });
 
