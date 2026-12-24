@@ -7,6 +7,7 @@
    Order: after 01-konnet-v5-metadata.sql (it creates onboarding/role, mobile, otp, profile, documents). Independent of
    docs/konnet-live-check-fixes.sql (PR 31): different pages, run either first. Deploy the API of this PR first (PanCard
    column, file-id check on PATCH fieldpartner/me, choice extras in the snapshot), then run this, then publish Konnet.
+   The file is UTF-8 (a slide has an em dash): run it with sqlcmd -f 65001, or the dash is stored as odd characters.
 
    What it does
    1. New pages in feature onboarding, open to everyone like the other onboarding pages (no role access is added):
@@ -92,7 +93,7 @@ DECLARE @fields TABLE (Slug nvarchar(256), Section nvarchar(256), EntityFieldNam
                        Tooltip nvarchar(500) NULL, OptionsJson nvarchar(max) NULL, ValidationRulesJson nvarchar(max) NULL,
                        RenderCondition nvarchar(1000) NULL, DisplayOrder int);
 INSERT @fields VALUES
- ('onboarding/vehicle','Vehicle','VehicleType','Vehicle',22,NULL,N'[{"value":"Bike","text":"Bike","description":"Driving license required","icon":"fa fa-motorcycle"},{"value":"Electric Bike","text":"Electric Bike","icon":"fa fa-bicycle-electric"},{"value":"No Vehicle","text":"No Vehicle","icon":"fa fa-ban"}]',NULL,NULL,1),
+ ('onboarding/vehicle','Vehicle','VehicleType','Vehicle',22,NULL,N'[{"value":"Bike","text":"Bike","description":"Driving license required","icon":"fa fa-motorcycle"},{"value":"Electric Bike","text":"Electric Bike","icon":"fa fa-charging-station"},{"value":"No Vehicle","text":"No Vehicle","icon":"fa fa-ban"}]',NULL,NULL,1),
  ('onboarding/city','City','City','City',22,NULL,N'[{"value":"Madurai","text":"Madurai"},{"value":"Mumbai","text":"Mumbai"},{"value":"Indore","text":"Indore"},{"value":"Chennai","text":"Chennai"},{"value":"Other","text":"Other","description":"(Enter manually)","freeText":true,"placeholder":"Enter your city"}]',NULL,NULL,1),
  ('onboarding/documents','Documents','PanCard','PAN Card',30,N'PAN card required',N'{"icon":"fa fa-id-card","accept":"image/jpeg,image/png,application/pdf"}',N'{"accept":[".jpg",".jpeg",".png",".pdf"],"maxSizeMb":5}',NULL,1),
  ('onboarding/documents','Documents','ProfilePhoto','Upload Photo',30,N'Clear photo required',N'{"icon":"fa fa-camera","accept":"image/jpeg,image/png"}',N'{"accept":[".jpg",".jpeg",".png"],"maxSizeMb":5}',NULL,2),
