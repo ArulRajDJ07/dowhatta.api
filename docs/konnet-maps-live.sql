@@ -5,8 +5,8 @@
 
    1. Page "location" (feature partner-home, FieldPartner): says what is shared and when, and holds the switch. Saves with
       PUT /api/product/livelocation/me/consent. Its workflowJson "locationSharing" is what makes the web send the position
-      (only while the switch is on and a task is In Progress or Check-in). In the bottom bar? No: the Profile page links to it
-      later; for now it opens from the home's route "location".
+      (only while the switch is on and a task is In Progress or Check-in). It has no menu entry yet: it opens at route
+      "location", and Arul decides where the link goes (for example a tile on the home or a row on Profile).
    2. Admin "Field Partners" (page field-partners): a "Live location" section above the list, loaded from GET /api/product/livelocation.
    3. Add Apartment (page apartments/add, section "Basic info"): a "Pin the apartment's location" picker (Map field, posts Position).
       The Add Apartment form's other fields and its last step belong to the apartment photos work; this adds one field only.
@@ -45,13 +45,14 @@ IF NOT EXISTS (SELECT 1 FROM dbo.FeaturePage WHERE ProductFeatureId = @FeatureId
   INSERT dbo.FeaturePage (ProductFeatureId, Slug, PageTitle, Description, EntityName, DisplayOrder, IsVisible, IsPublic, ShowInMenu,
                           RequiresApproval, IsEditableInStage, IsActive, IsDeleted, CreatedAt, SaveConfigJson, WorkflowJson)
   VALUES (@FeatureId, 'location', 'Share my location', 'Let Admin see where you are while you work a task', 'FieldPartner', 25, 1, 0, 0, 0, 0, 1, 0, @Now,
-          N'{"mode":"internal","url":"/api/product/livelocation/me/consent","httpMethod":"PUT","payloadSource":"page","payloadMap":{"granted":"Granted"},"successMessage":"Saved"}',
-          N'{"locationSharing":{"statusUrl":"/api/product/livelocation/me","reportUrl":"/api/product/livelocation/me","everySeconds":60},"events":{"OnLoad":[{"action":"callApi","url":"/api/product/livelocation/me","httpMethod":"GET","resultPath":"status","bindAs":"object"}]}}');
+          N'{"mode":"internal","url":"/api/product/livelocation/me/consent","httpMethod":"PUT","payloadSource":"page","payloadMap":{"granted":"sharing"},"successMessage":"Saved"}',
+          N'{"locationSharing":{"statusUrl":"/api/product/livelocation/me","reportUrl":"/api/product/livelocation/me","everySeconds":60}}');
 DECLARE @LocationPage int = (SELECT Id FROM dbo.FeaturePage WHERE ProductFeatureId = @FeatureId AND Slug = 'location' AND IsDeleted = 0);
 
 IF NOT EXISTS (SELECT 1 FROM dbo.PageSection WHERE FeaturePageId = @LocationPage AND PageTitle = 'Location sharing' AND IsDeleted = 0)
-  INSERT dbo.PageSection (FeaturePageId, PageTitle, Description, EntityName, DisplayOrder, LayoutTemplate, IsVisible, IsPublic, IsActive, IsDeleted, CreatedAt)
-  VALUES (@LocationPage, 'Location sharing', 'What is shared, and when', 'FieldPartner', 1, 1, 1, 0, 1, 0, @Now);
+  INSERT dbo.PageSection (FeaturePageId, PageTitle, Description, EntityName, DisplayOrder, LayoutTemplate, IsVisible, IsPublic, IsActive, IsDeleted, CreatedAt, WorkflowJson)
+  VALUES (@LocationPage, 'Location sharing', 'What is shared, and when', 'FieldPartner', 1, 1, 1, 0, 1, 0, @Now,
+          N'{"events":{"OnLoad":[{"action":"callApi","url":"/api/product/livelocation/me","httpMethod":"GET","bindAs":"object"}]}}');
 DECLARE @LocationSection int = (SELECT Id FROM dbo.PageSection WHERE FeaturePageId = @LocationPage AND PageTitle = 'Location sharing' AND IsDeleted = 0);
 
 /* Label (2) with the explanation, then the switch (ToggleSwitch, 19). */
@@ -60,9 +61,9 @@ IF NOT EXISTS (SELECT 1 FROM dbo.PageField WHERE PageSectionId = @LocationSectio
   VALUES (@LocationSection, N'What is shared', 2, 'About',
           N'Your phone''s position, about once a minute, only while this app is open and one of your tasks is In Progress or Check-in. Only your Admin can see it. Only your latest position is kept, nothing is saved as a trail, and it is deleted when the task is done, when it is 10 minutes old, or when you switch this off. You can switch it off at any time.',
           1, 0, 1, 1, 1, 12, 1, 0, @Now);
-IF NOT EXISTS (SELECT 1 FROM dbo.PageField WHERE PageSectionId = @LocationSection AND EntityFieldName = 'Granted' AND IsDeleted = 0)
+IF NOT EXISTS (SELECT 1 FROM dbo.PageField WHERE PageSectionId = @LocationSection AND EntityFieldName = 'sharing' AND IsDeleted = 0)
   INSERT dbo.PageField (PageSectionId, FieldName, FieldType, EntityFieldName, Value, DisplayOrder, IsRequired, IsVisible, IsReadOnly, Row, Width, IsActive, IsDeleted, CreatedAt)
-  VALUES (@LocationSection, N'Share my location while I work a task', 19, 'Granted', NULL, 2, 0, 1, 0, 2, 12, 1, 0, @Now);
+  VALUES (@LocationSection, N'Share my location while I work a task', 19, 'sharing', NULL, 2, 0, 1, 0, 2, 12, 1, 0, @Now);
 
 IF NOT EXISTS (SELECT 1 FROM dbo.ProductRoleAccess WHERE ProductRoleId = @FieldPartnerRole AND ProductFeatureId = @FeatureId
                AND (FeaturePageId IS NULL OR FeaturePageId = 0 OR FeaturePageId = @LocationPage))
