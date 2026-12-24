@@ -1,0 +1,162 @@
+using System.Linq.Expressions;
+using System.Security.Claims;
+using AutoMapper;
+using DoWhatta.API.Product.Apps.Konnet.Features.Bookings;
+using DoWhatta.API.Product.Apps.Konnet.Features.Home;
+using DoWhatta.API.Product.Controllers.Konnet;
+using DoWhatta.API.Product.Data.Konnet.Repositories.Interfaces;
+using DoWhatta.Platform.Data.Base;
+using DoWhatta.Platform.DTO.Features.Bookings.Models;
+using DoWhatta.Platform.Entities;
+using MediatR;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Xunit;
+
+namespace DoWhatta.API.Product.Tests
+{
+    public class BookingSafetyTests
+    {
+        private class Repo<T>(List<T> rows) where T : BaseEntity
+        {
+            public Task<T> FindByIdAsync(long id, CancellationToken c = default) => Task.FromResult(rows.First(r => r.Id == id));
+            public Task<IEnumerable<T>> FindAllAsync(Expression<Func<T, bool>> e, CancellationToken c = default) => Task.FromResult(rows.Where(e.Compile()));
+            public Task<IEnumerable<T>> FindAllAsync(CancellationToken c = default) => Task.FromResult<IEnumerable<T>>(rows);
+            public Task<T> FindorAddSync(Expression<Func<T, bool>> e, T p, CancellationToken c = default) => throw new NotSupportedException();
+            public Task<T> AddAsync(T p, CancellationToken c = default) { p.Id = rows.Count + 1; rows.Add(p); return Task.FromResult(p); }
+            public Task<T> UpdateAsync(T p, CancellationToken c = default) => Task.FromResult(p);
+            public Task DeleteAsync(T p, CancellationToken c = default) => Task.CompletedTask;
+        }
+        private sealed class BookingRepo(List<Booking> r) : Repo<Booking>(r), IBookingRepository { }
+        private sealed class AptRepo(List<Apartments> r) : Repo<Apartments>(r), IApartmentsRepository { }
+        private sealed class BrandRepo(List<Brand> r) : Repo<Brand>(r), IBrandRepository { }
+        private sealed class EventRepo(List<Event> r) : Repo<Event>(r), IEventRepository { public Task<int> AddRangeAsync(ICollection<Event> e) => Task.FromResult(0); }
+
+        private sealed class Home(List<Apartments> listed) : IKonnetHomeService
+        {
+            public Task<List<Apartments>> ListedApartments(CancellationToken ct = default) => Task.FromResult(listed);
+            public Task<FieldPartnerHome> FieldPartner(KonnetCaller c, DateTime d, CancellationToken ct = default) => throw new NotSupportedException();
+            public Task<ApartmentPartnerHome> ApartmentPartner(KonnetCaller c, DateTime d, CancellationToken ct = default) => throw new NotSupportedException();
+            public Task<AdminHome> Admin(DateTime d, CancellationToken ct = default) => throw new NotSupportedException();
+            public Task<FieldPartner?> FindFieldPartner(KonnetCaller c, CancellationToken ct = default) => throw new NotSupportedException();
+            public Task<List<HomeTask>> MyTasks(KonnetCaller c, CancellationToken ct = default) => throw new NotSupportedException();
+            public Task<List<HomeTask>> MyTasksFor(int id, CancellationToken ct = default) => throw new NotSupportedException();
+            public Task<List<HomeBooking>> MyBookings(KonnetCaller c, CancellationToken ct = default) => throw new NotSupportedException();
+            public Task<List<Apartments>> MyApartments(KonnetCaller c, CancellationToken ct = default) => throw new NotSupportedException();
+        }
+
+        private sealed class Bus(List<Booking> rows, IMapper mapper) : IMediator
+        {
+            public Task<TResponse> Send<TResponse>(IRequest<TResponse> request, CancellationToken ct = default)
+            {
+                var r = ((AddBookingCommand)(object)request).Request;
+                var b = mapper.Map<Booking>(r); b.Id = rows.Count + 1; rows.Add(b);
+                return Task.FromResult((TResponse)(object)mapper.Map<BookingResponse>(b));
+            }
+            public Task<object?> Send(object request, CancellationToken ct = default) => throw new NotSupportedException();
+            public IAsyncEnumerable<TResponse> CreateStream<TResponse>(IStreamRequest<TResponse> r, CancellationToken ct = default) => throw new NotSupportedException();
+            public IAsyncEnumerable<object?> CreateStream(object r, CancellationToken ct = default) => throw new NotSupportedException();
+            public Task Publish(object n, CancellationToken ct = default) => Task.CompletedTask;
+            public Task Publish<TNotification>(TNotification n, CancellationToken ct = default) where TNotification : INotification => Task.CompletedTask;
+            public Task Send<TRequest>(TRequest r, CancellationToken ct = default) where TRequest : IRequest => Task.CompletedTask;
+        }
+
+        private static readonly DateTime Soon = DateTime.UtcNow.Date.AddDays(3);
+
+        private static (BookingController c, List<Booking> bookings) Make(string mobile, string role, List<Booking>? shared = null)
+        {
+            var bookings = shared ?? new List<Booking>();
+            string[] roles = [role];
+            var apts = new List<Apartments> { new() { Id = 5, ApartmentName = "Sky", Address = "x", ContactNumber = "9990000002", BookingCharges = 2500 } };
+            var brands = new List<Brand>
+            {
+                new() { Id = 1, BrandName = "Mine", Phone = "9990000001" },
+                new() { Id = 2, BrandName = "Other", Phone = "9990000009" },
+            };
+            var events = new List<Event> { new() { Id = 7, EventName = "Fair", Category = "x" } };
+            var mapper = new MapperConfiguration(c => c.AddProfile<BookingMapper>(), Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance).CreateMapper();
+            var c = new BookingController(new Bus(bookings, mapper), new Home(apts), new BookingRepo(bookings), new AptRepo(apts), new BrandRepo(brands), new EventRepo(events), mapper);
+            var claims = roles.Select(r => new Claim(ClaimTypes.Role, r)).Append(new Claim(ClaimTypes.MobilePhone, mobile));
+            c.ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity(claims, "t")) } };
+            return (c, bookings);
+        }
+
+        private static AddBookingRequest Req(DateTime? date = null, int apartment = 5, string slot = "10:00-12:00") => new()
+        {
+            BrandId = 2, ApartmentId = apartment, EventId = 7, BookingDate = date ?? Soon, TimeSlot = slot, Amount = 0, Status = "Confirmed",
+        };
+
+        [Fact]
+        public async Task Brand_partner_books_as_self_with_server_amount_and_pending_status()
+        {
+            var (c, rows) = Make("9990000001", "BrandPartner");
+            var r = await c.Create(Req(), default);
+            Assert.NotNull(r.Value);
+            Assert.Equal(1, rows[0].BrandId);
+            Assert.Equal(2500, rows[0].Amount);
+            Assert.Equal("Pending", rows[0].Status);
+        }
+
+        [Fact]
+        public async Task Double_booking_past_dates_and_unlisted_apartments_are_refused()
+        {
+            var (c, rows) = Make("9990000001", "BrandPartner");
+            await c.Create(Req(), default);
+            Assert.Equal(409, Assert.IsAssignableFrom<ObjectResult>((await c.Create(Req(slot: " 10:00-12:00 "), default)).Result).StatusCode);
+            Assert.Equal(400, Assert.IsAssignableFrom<ObjectResult>((await c.Create(Req(DateTime.UtcNow.Date.AddDays(-1), slot: "other"), default)).Result).StatusCode);
+            Assert.Equal(400, Assert.IsAssignableFrom<ObjectResult>((await c.Create(Req(apartment: 99, slot: "x"), default)).Result).StatusCode);
+            Assert.Single(rows);
+            rows[0].Status = "Cancelled";
+            Assert.NotNull((await c.Create(Req(), default)).Value);
+        }
+
+        [Fact]
+        public async Task Caller_without_a_brand_cannot_book_but_admin_can_name_one()
+        {
+            var (c, _) = Make("9990000077", "BrandPartner");
+            Assert.Equal(403, Assert.IsAssignableFrom<ObjectResult>((await c.Create(Req(), default)).Result).StatusCode);
+            var (admin, rows) = Make("9990000077", "Admin");
+            await admin.Create(Req(), default);
+            Assert.Equal(2, rows[0].BrandId);
+        }
+
+        [Fact]
+        public async Task Only_admin_or_the_apartment_partner_can_change_status_and_nothing_else_changes()
+        {
+            var (c, rows) = Make("9990000001", "BrandPartner");
+            await c.Create(Req(), default);
+            var change = Req(); change.Status = "Confirmed"; change.Amount = 1;
+            Assert.Equal(403, Assert.IsAssignableFrom<ObjectResult>((await c.Update(1, change, default)).Result).StatusCode);
+
+            var (owner, _) = Make("9990000002", "ApartmentPartner", rows);
+            var ok = await owner.Update(1, change, default);
+            Assert.Equal("Confirmed", ok.Value!.Status);
+            Assert.Equal(2500, rows[0].Amount);
+            Assert.Equal(1, rows[0].BrandId);
+        }
+    
+        [Fact]
+        public void Create_body_without_status_amount_or_brand_passes_model_validation()
+        {
+            var body = new AddBookingRequest { ApartmentId = 5, EventId = 7, BookingDate = Soon, TimeSlot = "10:00-12:00" };
+            var errors = new List<System.ComponentModel.DataAnnotations.ValidationResult>();
+            Assert.True(System.ComponentModel.DataAnnotations.Validator.TryValidateObject(body, new(body), errors, true), string.Join(";", errors.Select(e => e.ErrorMessage)));
+        }
+
+        [Fact]
+        public async Task Brand_partner_can_create_without_status_amount_or_brand()
+        {
+            var (c, rows) = Make("9990000001", "BrandPartner");
+            var r = await c.Create(new AddBookingRequest { ApartmentId = 5, EventId = 7, BookingDate = Soon, TimeSlot = "9-10" }, default);
+            Assert.NotNull(r.Value);
+            Assert.Equal("Pending", rows[0].Status);
+        }
+
+        [Fact]
+        public async Task Update_without_status_is_refused()
+        {
+            var (c, _) = Make("9990000001", "Admin");
+            Assert.Equal(400, Assert.IsAssignableFrom<ObjectResult>((await c.Update(1, new AddBookingRequest(), default)).Result).StatusCode);
+        }
+    }
+}
