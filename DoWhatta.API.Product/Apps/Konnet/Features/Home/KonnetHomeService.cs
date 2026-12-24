@@ -10,7 +10,7 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
         string? Location, string? Address, decimal? Latitude, decimal? Longitude, int? ApartmentId, string? ApartmentName);
 
     public sealed record HomeApartment(int Id, string ApartmentName, string? City, string? ContactPerson, string? ContactNumber,
-        bool IsListingEnabled, bool IsSuspended, DateTime? ValidTo);
+        bool IsListingEnabled, bool IsSuspended, DateTime? ValidTo, string? Photos = null);
 
     public sealed record TaskProgress(int Completed, int Total, int Percent);
 
@@ -280,7 +280,7 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
             {
                 var l = latest.GetValueOrDefault(a.Id);
                 return new HomeApartment(a.Id, a.ApartmentName, a.City, a.ContactPerson, a.ContactNumber,
-                    l?.IsListingEnabled ?? false, l?.IsSuspended ?? false, l?.ValidTo);
+                    l?.IsListingEnabled ?? false, l?.IsSuspended ?? false, l?.ValidTo, a.Photos);
             }).ToList();
         }
 

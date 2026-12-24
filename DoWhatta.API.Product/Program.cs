@@ -89,6 +89,7 @@ namespace DoWhatta.API
             builder.Services.AddScoped<WriteGuardFilter>();
             builder.Services.AddScoped<ReadGuardFilter>();
             builder.Services.AddScoped<DoWhatta.API.Product.Services.FileStore>();
+            builder.Services.AddScoped<DoWhatta.API.Product.Apps.Konnet.Features.Apartmentss.ApartmentPhotos>();
             builder.Services.Configure<MvcOptions>(o =>
             {
                 o.Filters.AddService<WriteGuardFilter>(order: -100);

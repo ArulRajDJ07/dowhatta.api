@@ -186,14 +186,25 @@ namespace DoWhatta.API.Product.Migrations
                     b.Property<int>("OrganizationId")
                         .HasColumnType("int");
 
+                    b.Property<string>("Photos")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
                     b.Property<string>("Pincode")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("SecurityProtocols")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("State")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<string>("SupportedEventTypes")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("TotalHouseholds")
+                        .HasColumnType("int");
 
                     b.HasKey("Id");
 

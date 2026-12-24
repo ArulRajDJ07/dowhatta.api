@@ -1,4 +1,5 @@
 using AutoMapper;
+using DoWhatta.API.Product.Apps.Konnet.Features.Apartmentss;
 using DoWhatta.API.Product.Apps.Konnet.Features.Apartmentss.Command;
 using DoWhatta.API.Product.Apps.Konnet.Features.Home;
 using DoWhatta.API.Product.Data.Konnet.Repositories.Interfaces;
@@ -12,7 +13,7 @@ using Microsoft.AspNetCore.Authorization;
 [Authorize]
 [Route("api/product/[controller]")]
     [ApiController]
-    public class ApartmentsController(IMediator mediator, IKonnetHomeService home, IApartmentsRepository apartments, IMapper mapper) : ControllerBase
+    public class ApartmentsController(IMediator mediator, IKonnetHomeService home, IApartmentsRepository apartments, IMapper mapper, ApartmentPhotos photos) : ControllerBase
     {
         [HttpGet("GetAll")]
         public async Task<List<ApartmentsResponse>> GetAll() =>
@@ -55,6 +56,9 @@ using Microsoft.AspNetCore.Authorization;
                         statusCode: StatusCodes.Status409Conflict, title: "Conflict");
             }
 
+            if (await photos.Validate(User, request.Photos, null, ct) is { } photoError)
+                return ValidationProblem(new ValidationProblemDetails(new Dictionary<string, string[]> { ["Photos"] = [photoError] }) { Status = 400 });
+
             var created = await mediator.Send(new AddApartmentsCommand(request));
             if (partner is null || created is null) return created!;
 
@@ -65,8 +69,11 @@ using Microsoft.AspNetCore.Authorization;
         }
 
         [HttpPut("{id}")]
-        public async Task<ApartmentsResponse> Update(int id, [FromBody] AddApartmentsRequest request)
+        public async Task<ActionResult<ApartmentsResponse>> Update(int id, [FromBody] AddApartmentsRequest request, CancellationToken ct)
         {
+            var current = await apartments.FindByIdAsync(id, ct);
+            if (await photos.Validate(User, request.Photos, current?.Photos, ct) is { } photoError)
+                return ValidationProblem(new ValidationProblemDetails(new Dictionary<string, string[]> { ["Photos"] = [photoError] }) { Status = 400 });
             request.Id = id;
             return await mediator.Send(new UpdateApartmentsCommand(request));
         }
