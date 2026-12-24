@@ -14,18 +14,24 @@ namespace DoWhatta.API.Product.Guard
     /// </summary>
     public static class EndpointRules
     {
-        public static List<EndpointRule> Build(ApplicationContextSnapshotDto snapshot)
+        /// <summary>The write endpoints a snapshot declares (POST, PUT, PATCH, DELETE).</summary>
+        public static List<EndpointRule> Build(ApplicationContextSnapshotDto snapshot) => Build(snapshot, reads: false);
+
+        /// <summary>The GET endpoints a snapshot declares (callApi actions in a page's or section's WorkflowJson).</summary>
+        public static List<EndpointRule> BuildReads(ApplicationContextSnapshotDto snapshot) => Build(snapshot, reads: true);
+
+        private static List<EndpointRule> Build(ApplicationContextSnapshotDto snapshot, bool reads)
         {
             var rules = new List<EndpointRule>();
             foreach (var page in snapshot.Features.SelectMany(f => f.Pages))
             {
                 var pageFields = page.Sections.SelectMany(s => s.Fields).ToList();
-                AddSave(rules, page.SaveConfigJson, page.Key, pageFields);
-                AddWorkflow(rules, page.WorkflowJson, page.Key, pageFields);
+                if (!reads) AddSave(rules, page.SaveConfigJson, page.Key, pageFields);
+                AddWorkflow(rules, page.WorkflowJson, page.Key, pageFields, reads);
                 foreach (var s in page.Sections)
                 {
-                    AddSave(rules, s.SaveConfigJson, page.Key, s.Fields);
-                    AddWorkflow(rules, s.WorkflowJson, page.Key, s.Fields);
+                    if (!reads) AddSave(rules, s.SaveConfigJson, page.Key, s.Fields);
+                    AddWorkflow(rules, s.WorkflowJson, page.Key, s.Fields, reads);
                 }
             }
             return rules;
@@ -41,7 +47,7 @@ namespace DoWhatta.API.Product.Guard
             Add(rules, Text(o, "editUrl"), Text(o, "editMethod") ?? "PUT", pageKey, true, fields);
         }
 
-        private static void AddWorkflow(List<EndpointRule> rules, string? json, string pageKey, IReadOnlyList<FieldDto> fields)
+        private static void AddWorkflow(List<EndpointRule> rules, string? json, string pageKey, IReadOnlyList<FieldDto> fields, bool reads)
         {
             if (Parse(json) is not { } o) return;
             if (o["events"] is JsonObject events)
@@ -50,15 +56,15 @@ namespace DoWhatta.API.Product.Guard
                         foreach (var a in actions.OfType<JsonObject>())
                             if (string.Equals(Text(a, "action"), "callApi", StringComparison.OrdinalIgnoreCase))
                                 Add(rules, Text(a, "url"), Text(a, "httpMethod") ?? Text(a, "method") ?? "GET", pageKey,
-                                    name.StartsWith("OnSave", StringComparison.OrdinalIgnoreCase), fields);
-            if (o["rowActions"] is JsonArray rows)
+                                    name.StartsWith("OnSave", StringComparison.OrdinalIgnoreCase), fields, reads);
+            if (!reads && o["rowActions"] is JsonArray rows)
                 foreach (var r in rows.OfType<JsonObject>())
-                    Add(rules, Text(r, "url"), Text(r, "httpMethod") ?? Text(r, "method") ?? "POST", pageKey, false, Array.Empty<FieldDto>());
+                    Add(rules, Text(r, "url"), Text(r, "httpMethod") ?? Text(r, "method") ?? "POST", pageKey, false, Array.Empty<FieldDto>(), reads);
         }
 
-        private static void Add(List<EndpointRule> rules, string? url, string method, string pageKey, bool isSave, IReadOnlyList<FieldDto> fields)
+        private static void Add(List<EndpointRule> rules, string? url, string method, string pageKey, bool isSave, IReadOnlyList<FieldDto> fields, bool reads = false)
         {
-            if (string.IsNullOrWhiteSpace(url) || method.Equals("GET", StringComparison.OrdinalIgnoreCase)) return;
+            if (string.IsNullOrWhiteSpace(url) || method.Equals("GET", StringComparison.OrdinalIgnoreCase) == !reads) return;
             var path = url.Trim();
             if (Uri.TryCreate(path, UriKind.Absolute, out var abs)) path = abs.AbsolutePath;
             path = path.Split('?')[0].Trim('/');
