@@ -173,5 +173,15 @@ namespace DoWhatta.API.Product.Tests
             var result = await controller.GetAll(default);
             Assert.Equal(403, Assert.IsType<ObjectResult>(result.Result).StatusCode);
         }
+
+        [Theory]
+        [InlineData("{\"granted\":true}", true)]
+        [InlineData("{\"granted\":\"true\"}", true)]
+        [InlineData("{\"granted\":\"Yes\"}", true)]
+        [InlineData("{\"granted\":false}", false)]
+        [InlineData("{\"granted\":\"\"}", false)]
+        [InlineData("{}", false)]
+        public void Consent_accepts_what_a_form_posts(string json, bool expected)
+            => Assert.Equal(expected, System.Text.Json.JsonSerializer.Deserialize<ConsentRequest>(json, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web))!.Granted);
     }
 }

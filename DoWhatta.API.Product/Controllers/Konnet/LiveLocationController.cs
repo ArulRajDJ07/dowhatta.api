@@ -57,7 +57,31 @@ namespace DoWhatta.API.Product.Controllers.Konnet
         private ObjectResult Forbidden(string why) => Problem(why, statusCode: StatusCodes.Status403Forbidden, title: "Forbidden");
     }
 
-    public sealed class ConsentRequest { public bool Granted { get; set; } }
+    public sealed class ConsentRequest
+    {
+        /// <summary>true / false, or the text a form posts ("true", "false", "yes", "no", "on", "off", "1", "0").</summary>
+        [System.Text.Json.Serialization.JsonConverter(typeof(LenientBoolConverter))]
+        public bool Granted { get; set; }
+    }
+
+    public sealed class LenientBoolConverter : System.Text.Json.Serialization.JsonConverter<bool>
+    {
+        public override bool Read(ref System.Text.Json.Utf8JsonReader reader, Type typeToConvert, System.Text.Json.JsonSerializerOptions options) => reader.TokenType switch
+        {
+            System.Text.Json.JsonTokenType.True => true,
+            System.Text.Json.JsonTokenType.False => false,
+            System.Text.Json.JsonTokenType.Null => false,
+            System.Text.Json.JsonTokenType.String => (reader.GetString() ?? "").Trim().ToLowerInvariant() switch
+            {
+                "true" or "yes" or "on" or "1" => true,
+                "" or "false" or "no" or "off" or "0" => false,
+                var other => throw new System.Text.Json.JsonException($"'{other}' is not yes or no."),
+            },
+            _ => throw new System.Text.Json.JsonException("Expected yes or no."),
+        };
+
+        public override void Write(System.Text.Json.Utf8JsonWriter writer, bool value, System.Text.Json.JsonSerializerOptions options) => writer.WriteBooleanValue(value);
+    }
 
     public sealed class PositionRequest
     {

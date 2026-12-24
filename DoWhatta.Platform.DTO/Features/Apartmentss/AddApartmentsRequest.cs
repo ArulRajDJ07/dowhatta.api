@@ -42,6 +42,28 @@ namespace DoWhatta.Platform.DTO.Features.Apartmentss.Models
         /// <summary>Optional: empty or missing is stored as 0.</summary>
         [System.Text.Json.Serialization.JsonConverter(typeof(EmptyAsNullConverter<decimal>))]
         public decimal? BookingCharges { get; set; }
+        [System.ComponentModel.DataAnnotations.Range(-90, 90)]
+        public decimal? Latitude { get; set; }
+        [System.ComponentModel.DataAnnotations.Range(-180, 180)]
+        public decimal? Longitude { get; set; }
+
+        /// <summary>
+        /// The map pin as one text value, "latitude,longitude", as the web's location picker posts it. Setting it fills
+        /// Latitude and Longitude; text that is not a valid position leaves them as they were.
+        /// </summary>
+        public string? Position
+        {
+            get => Latitude.HasValue && Longitude.HasValue ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{Latitude},{Longitude}") : null;
+            set
+            {
+                var bits = (value ?? "").Split(',', StringSplitOptions.TrimEntries);
+                if (bits.Length == 2
+                    && decimal.TryParse(bits[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var lat)
+                    && decimal.TryParse(bits[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var lng)
+                    && lat is >= -90 and <= 90 && lng is >= -180 and <= 180 && !(lat == 0 && lng == 0))
+                    (Latitude, Longitude) = (lat, lng);
+            }
+        }
 
         /// <summary>Optional: empty or missing is stored as 0.</summary>
         [System.Text.Json.Serialization.JsonConverter(typeof(EmptyAsNullConverter<int>))]

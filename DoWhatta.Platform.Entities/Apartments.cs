@@ -34,5 +34,8 @@ namespace DoWhatta.Platform.Entities
         public int MaxVisitorsAllowed { get; set; }
         public string? SecurityProtocols { get; set; }
         public int FieldPartnerID { get; set; }
+        /// <summary>Where the apartment is (pinned by the apartment partner on the map). Both null when not given.</summary>
+        public decimal? Latitude { get; set; }
+        public decimal? Longitude { get; set; }
     }
 }
