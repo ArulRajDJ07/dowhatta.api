@@ -90,6 +90,18 @@ namespace DoWhatta.API.Product.Tests
         }
 
         [Fact]
+        public async Task Only_admin_can_rewrite_a_task()
+        {
+            var rows = new List<FieldPartner> { new() { Id = 1, ApprovalStatus = "Approved" } };
+            foreach (var role in new[] { "FieldPartner", "ApartmentPartner", "BrandPartner" })
+            {
+                var c = WithUser(new PartnerTaskController(null!, null!, null!, new Repo(rows)), role);
+                var denied = await c.Update(5, new AddPartnerTaskRequest { FieldPartnerId = 1 }, default);
+                Assert.Equal(403, Assert.IsType<ObjectResult>(denied.Result).StatusCode);
+            }
+        }
+
+        [Fact]
         public async Task Tasks_go_only_to_approved_partners()
         {
             var rows = new List<FieldPartner>

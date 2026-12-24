@@ -71,6 +71,7 @@ namespace DoWhatta.API.Product.Controllers.Konnet
                 if (caller.Mobile is null) return Forbid403("Sign in with your mobile number (OTP) first.");
                 brand = (await brands.FindAllAsync(ct)).Where(b => caller.IsMine(b.Phone)).OrderBy(b => b.Id).FirstOrDefault();
                 if (brand is null) return Forbid403("There is no brand partner profile for your number, so you cannot book yet.");
+                if (DoWhatta.API.Product.Apps.Konnet.Features.Brands.BrandApproval.Blocked(brand)) return Forbid403(DoWhatta.API.Product.Apps.Konnet.Features.Brands.BrandApproval.Message(brand));
             }
 
             if (await SlotTaken(apartment.Id, date, slot, exceptId: null, ct))
