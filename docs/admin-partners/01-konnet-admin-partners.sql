@@ -44,23 +44,16 @@ SELECT 'BEFORE: Partner list WorkflowJson' AS What, WorkflowJson AS Value FROM d
 UNION ALL SELECT 'BEFORE: Add Field Partner SaveConfigJson', SaveConfigJson FROM dbo.FeaturePage WHERE Id = @Add
 UNION ALL SELECT 'BEFORE: Add Field Partner WorkflowJson', WorkflowJson FROM dbo.FeaturePage WHERE Id = @Add;
 
-/* Stop rather than overwrite something unexpected. What main already holds is accepted:
-   - Partner list: empty, ours, or the list that loads GET /api/product/fieldpartner/GetAll (konnet-list-fixes-and-cards.sql, with the
-     section class of konnet-admin-style.sql) that has no row actions and no "Add" link of its own.
-   - Add Field Partner: empty, ours, or a save config that POSTs to /api/product/fieldpartner (any case), with an empty workflow or one that
-     has an OnSave list (validate, save, route). Anything else, e.g. another URL, stops the script. */
-IF EXISTS (SELECT 1 FROM dbo.PageSection WHERE Id = @ListSection AND WorkflowJson IS NOT NULL AND WorkflowJson <> @ListWorkflow
-           AND NOT (ISJSON(WorkflowJson) = 1
-                    AND JSON_VALUE(WorkflowJson, '$.events.OnLoad[0].url') = '/api/product/fieldpartner/GetAll'
-                    AND JSON_QUERY(WorkflowJson, '$.rowActions') IS NULL
-                    AND JSON_QUERY(WorkflowJson, '$.list.viewAll') IS NULL))
+/* Stop rather than overwrite something unexpected. Only these exact values are accepted besides empty and ours (read from dev before
+   the first test run; they are what main holds): the Partner list that loads GET /api/product/fieldpartner/GetAll with the konnet-admin
+   class, and the Add Field Partner save config that POSTs every field to /api/product/fieldpartner, with no page workflow. */
+DECLARE @MainListWorkflow nvarchar(max) = N'{"events":{"OnLoad":[{"action":"callApi","url":"/api/product/fieldpartner/GetAll","httpMethod":"GET","bindAs":"list"}]},"list":{"search":true},"section":{"cssClass":"konnet-admin"}}';
+DECLARE @MainAddSave nvarchar(max) = N'{"mode":"internal","url":"/api/product/fieldpartner","httpMethod":"POST","payloadSource":"page","payloadMap":{"FullName":"FullName","MobileNumber":"MobileNumber","EmailAddress":"EmailAddress","DateOfBirth":"DateOfBirth","Gender":"Gender","CurrentAddress":"CurrentAddress","City":"City","Pincode":"Pincode","VehicleType":"VehicleType","VehicleNumber":"VehicleNumber","DriversLicenseNumber":"DriversLicenseNumber","ProfilePhoto":"ProfilePhoto","AadharFront":"AadharFront","AadharBack":"AadharBack","DrivingLicense":"DrivingLicense","RCBook":"RCBook","AccountHolderName":"AccountHolderName","BankName":"BankName","AccountNumber":"AccountNumber","IFSCCode":"IFSCCode","EmergencyContactNumber":"EmergencyContactNumber"}}';
+IF EXISTS (SELECT 1 FROM dbo.PageSection WHERE Id = @ListSection AND WorkflowJson IS NOT NULL AND WorkflowJson NOT IN (@ListWorkflow, @MainListWorkflow))
   THROW 50007, 'The Partner list section has a WorkflowJson this script does not know; read the BEFORE row above before running it', 1;
 IF EXISTS (SELECT 1 FROM dbo.FeaturePage WHERE Id = @Add AND (
-      (SaveConfigJson IS NOT NULL AND SaveConfigJson <> @AddSave
-         AND NOT (ISJSON(SaveConfigJson) = 1 AND LOWER(JSON_VALUE(SaveConfigJson, '$.url')) IN ('/api/product/fieldpartner', '/api/product/fieldpartner/add')
-                  AND UPPER(ISNULL(JSON_VALUE(SaveConfigJson, '$.httpMethod'), JSON_VALUE(SaveConfigJson, '$.method'))) = 'POST'))
-   OR (WorkflowJson IS NOT NULL AND WorkflowJson <> @AddWorkflow
-         AND NOT (ISJSON(WorkflowJson) = 1 AND JSON_QUERY(WorkflowJson, '$.events.OnSave') IS NOT NULL))))
+      (SaveConfigJson IS NOT NULL AND SaveConfigJson NOT IN (@AddSave, @MainAddSave))
+   OR (WorkflowJson IS NOT NULL AND WorkflowJson <> @AddWorkflow)))
   THROW 50008, 'The Add Field Partner page has a save config this script does not know; read the BEFORE rows above before running it', 1;
 
 BEGIN TRAN;
