@@ -95,7 +95,7 @@ namespace DoWhatta.API.Product.Tests
             var rows = new List<FieldPartner> { new() { Id = 1, ApprovalStatus = "Approved" } };
             foreach (var role in new[] { "FieldPartner", "ApartmentPartner", "BrandPartner" })
             {
-                var c = WithUser(new PartnerTaskController(null!, null!, null!, new Repo(rows)), role);
+                var c = WithUser(new PartnerTaskController(null!, null!, null!, new Repo(rows), null!), role);
                 var denied = await c.Update(5, new AddPartnerTaskRequest { FieldPartnerId = 1 }, default);
                 Assert.Equal(403, Assert.IsType<ObjectResult>(denied.Result).StatusCode);
             }
@@ -109,7 +109,7 @@ namespace DoWhatta.API.Product.Tests
                 new() { Id = 1, ApprovalStatus = "Approved" }, new() { Id = 2, ApprovalStatus = "Pending" },
                 new() { Id = 3, ApprovalStatus = "Rejected" }
             };
-            var controller = WithUser(new PartnerTaskController(null!, null!, null!, new Repo(rows)), "Admin");
+            var controller = WithUser(new PartnerTaskController(null!, null!, null!, new Repo(rows), null!), "Admin");
             foreach (var id in new[] { 2, 3, 99 })
             {
                 var result = await controller.Create(new AddPartnerTaskRequest { FieldPartnerId = id }, default);

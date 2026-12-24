@@ -28,6 +28,8 @@
         public bool IsBookingAdvanceRequired { get; set; }
 
         public decimal BookingCharges { get; set; }
+        public decimal? Latitude { get; set; }
+        public decimal? Longitude { get; set; }
 
         public int BookingWindowDays { get; set; }
 
