@@ -171,26 +171,57 @@ SELECT 'dashboard' AS part, COUNT(*) AS sections FROM dbo.PageSection WHERE Feat
 UNION ALL SELECT 'new pages', COUNT(*) FROM dbo.FeaturePage WHERE Id IN (@TasksPage, @AptsPage)
 UNION ALL SELECT 'phone admin menu', COUNT(*) FROM dbo.ProductNavigation WHERE ParentId = @MobileAdmin AND IsDeleted = 0;
 
-/* Undo (runnable): set @Undo = 1 and run this block on its own after the DECLAREs above.
-DECLARE @Undo bit = 0;
-IF @Undo = 1
-BEGIN
-    BEGIN TRAN;
-    UPDATE dbo.ProductNavigation SET IsDeleted = 1, ModifiedAt = SYSDATETIMEOFFSET()
-    WHERE ProductId = @ProductId AND IsDeleted = 0 AND ((Platform = 3 AND (Id = @MobileAdmin OR ParentId = @MobileAdmin))
-                                                        OR (Platform = 2 AND Route IN ('admin/tasks', 'admin/apartments')));
-    UPDATE dbo.PageField SET IsDeleted = 1 WHERE PageSectionId IN (SELECT Id FROM dbo.PageSection WHERE FeaturePageId IN (@TasksPage, @AptsPage));
-    UPDATE dbo.PageSection SET IsDeleted = 1 WHERE FeaturePageId IN (@TasksPage, @AptsPage);
-    UPDATE dbo.FeaturePage SET IsDeleted = 1 WHERE Id IN (@TasksPage, @AptsPage);
-    UPDATE dbo.PageField SET IsDeleted = 1 WHERE PageSectionId IN (@Welcome, @Tiles, @Progress);
-    UPDATE dbo.PageSection SET IsDeleted = 1 WHERE Id IN (@Welcome, @Tiles, @Progress);
-    UPDATE dbo.PageField SET IsDeleted = 1 WHERE PageSectionId = @Activity AND EntityFieldName IN ('Title', 'FieldPartnerName', 'Status');
-    UPDATE dbo.PageField SET IsVisible = 1 WHERE PageSectionId = @Activity AND EntityFieldName = 'LiveLocation';
-    UPDATE dbo.PageSection SET PageTitle = 'Field partner activity', LayoutTemplate = NULL, DisplayOrder = 2,
-           WorkflowJson = N'{"events":{"OnLoad":[{"action":"callApi","url":"/api/product/konnet/home/admin","httpMethod":"GET","resultPath":"liveLocations","bindAs":"list"}]}}'
-    WHERE Id = @Activity;
-    UPDATE dbo.PageSection SET IsVisible = 1 WHERE Id = @Counts;
-    UPDATE dbo.PageField SET IsDeleted = 1 WHERE PageSectionId = @PartnerList AND EntityFieldName = 'ApprovalStatus';
-    COMMIT;
-END
+/* When this ran: the undo below removes only rows created at or after this time. */
+SELECT CONVERT(nvarchar(40), @Now, 127) AS ran_at;
+
+/* ---------- Undo ----------
+   Runs on its own (it declares everything it uses). Set @Since to the ran_at the first run printed (or a time just
+   before it); only rows this script created at or after @Since are removed, so anything that existed before stays.
+   Rows are soft-deleted (IsDeleted = 1), as elsewhere in these scripts. The changes made to rows that already
+   existed are put back to the values they had on dev before the first run (checked against a backup, 24 Dec 2026):
+   the "Partner counts" block visible again, the map field visible again, and the activity list back to
+   "Field partner activity", order 2, no layout, its old data call. Afterwards, publish and pin a new version:
+   the live app reads the published version, so an undo shows only after that.
+
+DECLARE @Since datetimeoffset = '2026-12-24T00:00:00+00:00';   -- set this
+DECLARE @ProductId int = (SELECT Id FROM dbo.Product WHERE Code = 'KONNET' AND IsDeleted = 0);
+DECLARE @AdminFeature int = (SELECT Id FROM dbo.ProductFeature WHERE ProductId = @ProductId AND FeatureCode = 'admin-dashboard' AND IsDeleted = 0);
+DECLARE @Dashboard int = (SELECT Id FROM dbo.FeaturePage WHERE ProductFeatureId = @AdminFeature AND Slug = 'admin/dashboard' AND IsDeleted = 0);
+DECLARE @Activity int = (SELECT Id FROM dbo.PageSection WHERE FeaturePageId = @Dashboard AND WorkflowJson LIKE '%liveLocations%' AND IsDeleted = 0);
+DECLARE @Counts int = (SELECT Id FROM dbo.PageSection WHERE FeaturePageId = @Dashboard AND PageTitle = 'Partner counts' AND IsDeleted = 0);
+DECLARE @Pages TABLE (Id int);
+INSERT @Pages SELECT p.Id FROM dbo.FeaturePage p JOIN dbo.ProductFeature f ON f.Id = p.ProductFeatureId
+WHERE f.ProductId = @ProductId AND p.Slug IN ('admin/tasks', 'admin/apartments') AND p.CreatedAt >= @Since AND p.IsDeleted = 0;
+DECLARE @Sections TABLE (Id int);
+INSERT @Sections SELECT s.Id FROM dbo.PageSection s
+WHERE s.IsDeleted = 0 AND s.CreatedAt >= @Since
+  AND (s.FeaturePageId IN (SELECT Id FROM @Pages)
+       OR (s.FeaturePageId = @Dashboard AND (s.PageTitle IN ('Welcome', 'Partners') OR (s.PageTitle = 'Field partner activity' AND s.LayoutTemplate = 6))));
+
+SET XACT_ABORT ON;
+BEGIN TRAN;
+-- Menus: the phone's Admin group with its items, and the two portal items.
+UPDATE n SET IsDeleted = 1, ModifiedAt = SYSDATETIMEOFFSET()
+FROM dbo.ProductNavigation n
+WHERE n.ProductId = @ProductId AND n.IsDeleted = 0 AND n.CreatedAt >= @Since
+  AND ((n.Platform = 3 AND (n.Name = 'Admin' AND n.ParentId IS NULL
+                            OR n.ParentId IN (SELECT Id FROM dbo.ProductNavigation WHERE ProductId = @ProductId AND Platform = 3 AND Name = 'Admin' AND ParentId IS NULL)))
+       OR (n.Platform = 2 AND n.Route IN ('admin/tasks', 'admin/apartments')));
+-- Fields this script added: in its own sections, on the activity list, and the partners' status badge.
+UPDATE f SET IsDeleted = 1, ModifiedAt = SYSDATETIMEOFFSET()
+FROM dbo.PageField f JOIN dbo.PageSection s ON s.Id = f.PageSectionId JOIN dbo.FeaturePage p ON p.Id = s.FeaturePageId
+WHERE f.IsDeleted = 0 AND f.CreatedAt >= @Since
+  AND (f.PageSectionId IN (SELECT Id FROM @Sections)
+       OR (f.PageSectionId = @Activity AND f.EntityFieldName IN ('Title', 'FieldPartnerName', 'Status'))
+       OR (p.Slug = 'field-partners' AND s.PageTitle = 'Partner list' AND f.EntityFieldName = 'ApprovalStatus'));
+UPDATE dbo.PageSection SET IsDeleted = 1, ModifiedAt = SYSDATETIMEOFFSET() WHERE Id IN (SELECT Id FROM @Sections);
+UPDATE dbo.FeaturePage SET IsDeleted = 1, ModifiedAt = SYSDATETIMEOFFSET() WHERE Id IN (SELECT Id FROM @Pages);
+-- Rows that existed before: back to their earlier values.
+UPDATE dbo.PageField SET IsVisible = 1, ModifiedAt = SYSDATETIMEOFFSET() WHERE PageSectionId = @Activity AND EntityFieldName = 'LiveLocation' AND IsVisible = 0;
+UPDATE dbo.PageSection SET PageTitle = 'Field partner activity', LayoutTemplate = NULL, DisplayOrder = 2, ModifiedAt = SYSDATETIMEOFFSET(),
+       WorkflowJson = N'{"events":{"OnLoad":[{"action":"callApi","url":"/api/product/konnet/home/admin","httpMethod":"GET","resultPath":"liveLocations","bindAs":"list"}]}}'
+WHERE Id = @Activity AND PageTitle = 'Today''s tasks';
+UPDATE dbo.PageSection SET IsVisible = 1, ModifiedAt = SYSDATETIMEOFFSET() WHERE Id = @Counts AND IsVisible = 0;
+COMMIT;
+-- Then publish and pin a new version.
 */
