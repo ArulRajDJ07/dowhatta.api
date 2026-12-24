@@ -87,12 +87,14 @@ namespace DoWhatta.API
 
             // Server-side re-check of every write: caller, tenant, role and the published field rules (see WriteGuardFilter).
             builder.Services.AddScoped<WriteGuardFilter>();
+            builder.Services.AddScoped<ReadGuardFilter>();
             builder.Services.AddScoped<DoWhatta.API.Product.Services.FileStore>();
             builder.Services.AddScoped<DoWhatta.API.Product.Apps.Konnet.Features.Apartmentss.ApartmentPhotos>();
             builder.Services.AddScoped<DoWhatta.API.Product.Apps.Konnet.Features.FieldPartners.PartnerPhotos>();
             builder.Services.Configure<MvcOptions>(o =>
             {
                 o.Filters.AddService<WriteGuardFilter>(order: -100);
+                o.Filters.AddService<ReadGuardFilter>(order: -100);
                 o.Filters.Add<ProblemShapingFilter>();
             });
 
