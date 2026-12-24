@@ -33,7 +33,8 @@ SELECT p.Slug, p.WorkflowJson, (SELECT STRING_AGG(fd.EntityFieldName, ', ') FROM
 FROM dbo.FeaturePage p WHERE p.Id = @Page;
 
 /* Undo:
-DECLARE @P int = (SELECT TOP 1 Id FROM dbo.FeaturePage WHERE Slug = 'apartments/add' AND IsDeleted = 0);
+DECLARE @P int = (SELECT TOP 1 p.Id FROM dbo.FeaturePage p JOIN dbo.ProductFeature f ON f.Id = p.ProductFeatureId JOIN dbo.Product pr ON pr.Id = f.ProductId
+                  WHERE pr.Code = 'KONNET' AND p.Slug = 'apartments/add' AND p.IsDeleted = 0 ORDER BY p.Id);
 UPDATE dbo.FeaturePage SET WorkflowJson = NULLIF(JSON_MODIFY(WorkflowJson, '$.form', NULL), N'{}'), ModifiedAt = SYSDATETIMEOFFSET() WHERE Id = @P;
 UPDATE fd SET fd.FieldType = 6, fd.ModifiedAt = SYSDATETIMEOFFSET() FROM dbo.PageField fd JOIN dbo.PageSection s ON s.Id = fd.PageSectionId
 WHERE s.FeaturePageId = @P AND fd.EntityFieldName IN ('BookingWindowDays', 'MaxVisitorsAllowed') AND fd.FieldType = 46;
