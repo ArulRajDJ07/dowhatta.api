@@ -22,10 +22,11 @@ using Microsoft.AspNetCore.Authorization;
         public async Task<List<FieldPartnerResponse>> GetAll() =>
             await mediator.Send(new FindAllFieldPartnerQuery());
 
-        /// <summary>Adds a partner. A partner an Admin adds is approved at once; self-registered partners start Pending.</summary>
+        /// <summary>Adds a partner, approved at once. Admin only; self-registered partners are created by PATCH me and start Pending.</summary>
         [HttpPost]
-        public async Task<FieldPartnerResponse> Create([FromBody] AddFieldPartnerRequest request, CancellationToken ct)
+        public async Task<ActionResult<FieldPartnerResponse>> Create([FromBody] AddFieldPartnerRequest request, CancellationToken ct)
         {
+            if (NotAdmin("Only an Admin can add a field partner.") is { } refused) return refused;
             var created = await mediator.Send(new AddFieldPartnerCommand(request));
             return await profiles.SetApprovalStatus(created.Id, ApprovalStatuses.Approved, ct);
         }
@@ -55,16 +56,26 @@ using Microsoft.AspNetCore.Authorization;
         }
 
         [HttpPut("{id}")]
-        public async Task<FieldPartnerResponse> Update(int id, [FromBody] AddFieldPartnerRequest request)
+        public async Task<ActionResult<FieldPartnerResponse>> Update(int id, [FromBody] AddFieldPartnerRequest request)
         {
+            if (NotAdmin("Only an Admin can change a field partner by id.") is { } refused) return refused;
             request.Id = id;
             return await mediator.Send(new UpdateFieldPartnerCommand(request));
         }
 
         /// <summary>Changes only the fields in the body, e.g. {"bankName":"SBI"}.</summary>
         [HttpPatch("{id:int}")]
-        public Task<FieldPartnerProfileResponse> Patch(int id, [FromBody] JsonElement changes, CancellationToken ct) =>
-            profiles.Patch(id, changes, ct);
+        public async Task<ActionResult<FieldPartnerProfileResponse>> Patch(int id, [FromBody] JsonElement changes, CancellationToken ct)
+        {
+            if (NotAdmin("Only an Admin can change a field partner by id.") is { } refused) return refused;
+            return await profiles.Patch(id, changes, ct);
+        }
+
+        /// <summary>403 unless the caller is an Admin. A partner changes only their own record, through PATCH me.</summary>
+        private ObjectResult? NotAdmin(string message) =>
+            DoWhatta.API.Product.Apps.Konnet.Features.Home.KonnetCaller.From(User).IsAdmin
+                ? null
+                : Problem(message, statusCode: StatusCodes.Status403Forbidden, title: "Forbidden");
 
         /// <summary>The signed-in partner's own record (by the mobile number in the token), with the fields still missing.</summary>
         [HttpGet("me")]
