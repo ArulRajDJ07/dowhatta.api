@@ -2,7 +2,7 @@
    a short "Add Field Partner" page that saves through POST api/product/fieldpartner/add.
    Needs the Product API of this PR (GET fieldpartner/list, POST fieldpartner/add, profile picture read rule) and, for the
    button and pictures, the dowhatta.web PR with list.viewAll style "button" and the file picture on cards.
-   Data only, nothing published, idempotent, one transaction. NOT APPLIED anywhere: applying needs Arul's yes.
+   Data only, nothing published, idempotent, one transaction; prints the BEFORE values first. NOT APPLIED anywhere: applying needs Arul's yes.
    - Page "field-partners", section "Partner list": loads GET /api/product/fieldpartner/list (Admin only; name, mobile, city,
      vehicle, status and the picture's file id, never documents or bank details), search box, the Konnet Admin card look,
      an "Add Field Partner" button beside the title (list.viewAll with "style":"button"), and a read-only Photo value.
@@ -39,11 +39,29 @@ DECLARE @AddWorkflow nvarchar(max) = N'{"events":{"OnSave":[{"action":"validateP
 DECLARE @PhotoRules nvarchar(max) = N'{"accept":".jpg,.png","entity":"FieldPartner"}';
 IF ISJSON(@ListWorkflow) <> 1 OR ISJSON(@AddSave) <> 1 OR ISJSON(@AddWorkflow) <> 1 OR ISJSON(@PhotoRules) <> 1 THROW 50006, 'A JSON value is not valid', 1;
 
-/* Stop rather than overwrite something that is not what v5 had (empty list workflow, empty save config on the add page). */
-IF EXISTS (SELECT 1 FROM dbo.PageSection WHERE Id = @ListSection AND WorkflowJson IS NOT NULL AND WorkflowJson <> @ListWorkflow)
-  THROW 50007, 'The Partner list section already has a different WorkflowJson; read it before running this', 1;
-IF EXISTS (SELECT 1 FROM dbo.FeaturePage WHERE Id = @Add AND ((SaveConfigJson IS NOT NULL AND SaveConfigJson <> @AddSave) OR (WorkflowJson IS NOT NULL AND WorkflowJson <> @AddWorkflow)))
-  THROW 50008, 'The Add Field Partner page already has a different save config; read it before running this', 1;
+/* Show what is there now, so the revert can put exactly that back (paste into 02-revert.sql if it is not the values named there). */
+SELECT 'BEFORE: Partner list WorkflowJson' AS What, WorkflowJson AS Value FROM dbo.PageSection WHERE Id = @ListSection
+UNION ALL SELECT 'BEFORE: Add Field Partner SaveConfigJson', SaveConfigJson FROM dbo.FeaturePage WHERE Id = @Add
+UNION ALL SELECT 'BEFORE: Add Field Partner WorkflowJson', WorkflowJson FROM dbo.FeaturePage WHERE Id = @Add;
+
+/* Stop rather than overwrite something unexpected. What main already holds is accepted:
+   - Partner list: empty, ours, or the list that loads GET /api/product/fieldpartner/GetAll (konnet-list-fixes-and-cards.sql, with the
+     section class of konnet-admin-style.sql) that has no row actions and no "Add" link of its own.
+   - Add Field Partner: empty, ours, or a save config that POSTs to /api/product/fieldpartner (any case), with an empty workflow or one that
+     has an OnSave list (validate, save, route). Anything else, e.g. another URL, stops the script. */
+IF EXISTS (SELECT 1 FROM dbo.PageSection WHERE Id = @ListSection AND WorkflowJson IS NOT NULL AND WorkflowJson <> @ListWorkflow
+           AND NOT (ISJSON(WorkflowJson) = 1
+                    AND JSON_VALUE(WorkflowJson, '$.events.OnLoad[0].url') = '/api/product/fieldpartner/GetAll'
+                    AND JSON_QUERY(WorkflowJson, '$.rowActions') IS NULL
+                    AND JSON_QUERY(WorkflowJson, '$.list.viewAll') IS NULL))
+  THROW 50007, 'The Partner list section has a WorkflowJson this script does not know; read the BEFORE row above before running it', 1;
+IF EXISTS (SELECT 1 FROM dbo.FeaturePage WHERE Id = @Add AND (
+      (SaveConfigJson IS NOT NULL AND SaveConfigJson <> @AddSave
+         AND NOT (ISJSON(SaveConfigJson) = 1 AND LOWER(JSON_VALUE(SaveConfigJson, '$.url')) IN ('/api/product/fieldpartner', '/api/product/fieldpartner/add')
+                  AND UPPER(ISNULL(JSON_VALUE(SaveConfigJson, '$.httpMethod'), JSON_VALUE(SaveConfigJson, '$.method'))) = 'POST'))
+   OR (WorkflowJson IS NOT NULL AND WorkflowJson <> @AddWorkflow
+         AND NOT (ISJSON(WorkflowJson) = 1 AND JSON_QUERY(WorkflowJson, '$.events.OnSave') IS NOT NULL))))
+  THROW 50008, 'The Add Field Partner page has a save config this script does not know; read the BEFORE rows above before running it', 1;
 
 BEGIN TRAN;
 

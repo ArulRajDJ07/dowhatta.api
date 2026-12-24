@@ -1,6 +1,6 @@
 # Admin: Field Partners list, Add Field Partner, profile pictures
 
-Nothing here is applied to any database. `01-konnet-admin-partners.sql` is metadata only (PlatformDB draft, idempotent, one transaction, stops if the pages hold something unexpected); `02-revert.sql` undoes it. **No schema change**: `FieldPartner.ProfilePhoto` already exists.
+Nothing here is applied to any database. `01-konnet-admin-partners.sql` is metadata only (PlatformDB draft, idempotent, one transaction, stops if the pages hold something unexpected); `02-revert.sql` undoes it: it puts back what main had (the GetAll list; for the add page paste the BEFORE values that 01 prints), and stops rather than blank a page. **No schema change**: `FieldPartner.ProfilePhoto` already exists.
 
 ## API (this PR)
 | Endpoint | Who | What |
