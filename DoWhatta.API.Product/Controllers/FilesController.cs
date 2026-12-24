@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Text.Json;
 using DoWhatta.API.Product.Apps.Konnet.Features.Apartmentss;
+using DoWhatta.API.Product.Apps.Konnet.Features.FieldPartners;
 using DoWhatta.API.Product.Apps.Konnet.Features.Home;
 using DoWhatta.API.Product.Security;
 using DoWhatta.API.Product.Services;
@@ -14,12 +15,12 @@ namespace DoWhatta.API.Product.Controllers
     /// Files live on disk under <c>Files:Root</c> (default <c>App_Data/files</c>), one folder per organization, with a
     /// small JSON sidecar that records who uploaded the file. No database table is involved.
     /// A file can be read back only by the user who uploaded it or by an Admin, because these are often identity documents.
-    /// The one exception is an apartment photo (entity Apartments, field Photos) of an apartment that is the caller's or is listed for booking.
+    /// Two exceptions: an apartment photo (entity Apartments, field Photos) of an apartment that is the caller's or is listed for booking, and a field partner's own profile picture (opened by that partner; Admins open every file).
     /// </summary>
     [Authorize]
     [Route("api/product/files")]
     [ApiController]
-    public class FilesController(IConfiguration config, FileStore store, IProductContextResolver context, ApartmentPhotos apartmentPhotos) : ControllerBase
+    public class FilesController(IConfiguration config, FileStore store, IProductContextResolver context, ApartmentPhotos apartmentPhotos, PartnerPhotos partnerPhotos) : ControllerBase
     {
         public const long DefaultMaxBytes = 5 * 1024 * 1024;
 
@@ -78,7 +79,7 @@ namespace DoWhatta.API.Product.Controllers
             var dataPath = store.DataPath(orgId, fileId);
 
             var isOwner = store.OwnerOf(User) is { } me && me == meta.Owner;
-            if (!isOwner && !KonnetCaller.From(User).IsAdmin && !await apartmentPhotos.CanView(User, meta, ct))
+            if (!isOwner && !KonnetCaller.From(User).IsAdmin && !await apartmentPhotos.CanView(User, meta, ct) && !await partnerPhotos.CanView(User, meta, ct))
                 return Problem("You can open only files you uploaded.", statusCode: StatusCodes.Status403Forbidden, title: "Forbidden");
 
             Response.Headers["X-Content-Type-Options"] = "nosniff";
