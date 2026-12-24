@@ -1,6 +1,9 @@
+using AutoMapper;
 using DoWhatta.API.Product.Apps.Konnet.Features.Bookings;
 using DoWhatta.API.Product.Apps.Konnet.Features.Home;
+using DoWhatta.API.Product.Data.Konnet.Repositories.Interfaces;
 using DoWhatta.Platform.DTO.Features.Bookings.Models;
+using DoWhatta.Platform.Entities;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -10,8 +13,14 @@ namespace DoWhatta.API.Product.Controllers.Konnet
     [Authorize]
     [Route("api/product/[controller]")]
     [ApiController]
-    public class BookingController(IMediator mediator, IKonnetHomeService home) : ControllerBase
+    public class BookingController(IMediator mediator, IKonnetHomeService home, IBookingRepository bookings, IApartmentsRepository apartments,
+        IBrandRepository brands, IEventRepository events, IMapper mapper) : ControllerBase
     {
+        public const string Pending = "Pending";
+        public const string Cancelled = "Cancelled";
+        /// <summary>Booking statuses, as the Booking form lists them.</summary>
+        public static readonly string[] Statuses = { Pending, "Confirmed", Cancelled };
+
         /// <summary>
         /// Bookings that concern the signed-in user: for their apartments (contact number) and their brands (phone),
         /// with apartment, brand and event names.
@@ -28,15 +37,92 @@ namespace DoWhatta.API.Product.Controllers.Konnet
         public async Task<List<BookingResponse>> GetAll() =>
             await mediator.Send(new FindAllBookingQuery());
 
+        /// <summary>
+        /// Books a listed apartment for an event. The server decides what must not be trusted from the client: the brand is
+        /// the caller's own (Admin may name an existing one), the amount is the apartment's BookingCharges and the status
+        /// starts as Pending. Amount and Status in the body are ignored. 409 when the slot is already taken.
+        /// </summary>
         [HttpPost]
-        public async Task<BookingResponse> Create([FromBody] AddBookingRequest request) =>
-            await mediator.Send(new AddBookingCommand(request));
-
-        [HttpPut("{id}")]
-        public async Task<BookingResponse> Update(int id, [FromBody] AddBookingRequest request)
+        public async Task<ActionResult<BookingResponse>> Create([FromBody] AddBookingRequest request, CancellationToken ct)
         {
-            request.Id = id;
-            return await mediator.Send(new UpdateBookingCommand(request));
+            var caller = KonnetCaller.From(User);
+
+            var apartment = (await home.ListedApartments(ct)).FirstOrDefault(a => a.Id == request.ApartmentId);
+            if (apartment is null) return Invalid(nameof(request.ApartmentId), "Choose an apartment that is listed for booking");
+
+            var ev = (await events.FindAllAsync(e => e.Id == request.EventId && !e.IsDeleted, ct)).FirstOrDefault();
+            if (ev is null) return Invalid(nameof(request.EventId), "Choose an existing event");
+
+            var date = request.BookingDate.Date;
+            if (date < DateTime.UtcNow.Date) return Invalid(nameof(request.BookingDate), "Choose today or a later date");
+
+            var slot = request.TimeSlot?.Trim();
+            if (string.IsNullOrEmpty(slot)) return Invalid(nameof(request.TimeSlot), "Choose a time slot");
+
+            Brand? brand;
+            if (caller.IsAdmin)
+            {
+                brand = (await brands.FindAllAsync(b => b.Id == request.BrandId, ct)).FirstOrDefault();
+                if (brand is null) return Invalid(nameof(request.BrandId), "Choose an existing brand");
+            }
+            else
+            {
+                if (caller.Mobile is null) return Forbid403("Sign in with your mobile number (OTP) first.");
+                brand = (await brands.FindAllAsync(ct)).Where(b => caller.IsMine(b.Phone)).OrderBy(b => b.Id).FirstOrDefault();
+                if (brand is null) return Forbid403("There is no brand partner profile for your number, so you cannot book yet.");
+            }
+
+            if (await SlotTaken(apartment.Id, date, slot, exceptId: null, ct))
+                return Problem("This apartment is already booked for that date and time slot.", statusCode: StatusCodes.Status409Conflict, title: "Conflict");
+
+            request.BrandId = brand.Id;
+            request.BookingDate = date;
+            request.TimeSlot = slot;
+            request.Amount = apartment.BookingCharges;
+            request.Status = Pending;
+            return await mediator.Send(new AddBookingCommand(request), ct);
         }
+
+        /// <summary>
+        /// Changes the status of a booking (Pending, Confirmed, Cancelled) and nothing else. Only Admin or the apartment's
+        /// own partner (contact number) may do it. Re-opening a booking whose slot has since been taken returns 409.
+        /// </summary>
+        [HttpPut("{id}")]
+        public async Task<ActionResult<BookingResponse>> Update(int id, [FromBody] AddBookingRequest request, CancellationToken ct)
+        {
+            var status = Statuses.FirstOrDefault(s => string.Equals(s, request.Status?.Trim(), StringComparison.OrdinalIgnoreCase));
+            if (status is null) return Invalid(nameof(request.Status), $"Status must be one of: {string.Join(", ", Statuses)}");
+
+            var booking = (await bookings.FindAllAsync(b => b.Id == id, ct)).FirstOrDefault();
+            if (booking is null) return NotFound();
+
+            var caller = KonnetCaller.From(User);
+            if (!caller.IsAdmin)
+            {
+                var apartment = (await apartments.FindAllAsync(a => a.Id == booking.ApartmentId && !a.IsDeleted, ct)).FirstOrDefault();
+                if (apartment is null || !caller.IsMine(apartment.ContactNumber))
+                    return Forbid403("Only an admin or the apartment's own partner can change a booking.");
+            }
+
+            if (!string.Equals(status, Cancelled, StringComparison.OrdinalIgnoreCase)
+                && await SlotTaken(booking.ApartmentId, booking.BookingDate.Date, booking.TimeSlot, exceptId: booking.Id, ct))
+                return Problem("Another booking already holds that date and time slot.", statusCode: StatusCodes.Status409Conflict, title: "Conflict");
+
+            booking.Status = status;
+            return mapper.Map<BookingResponse>(await bookings.UpdateAsync(booking, ct));
+        }
+
+        private async Task<bool> SlotTaken(int apartmentId, DateTime date, string slot, int? exceptId, CancellationToken ct) =>
+            (await bookings.FindAllAsync(b => b.ApartmentId == apartmentId, ct))
+                .Any(b => b.Id != exceptId && b.BookingDate.Date == date
+                          && string.Equals(b.TimeSlot.Trim(), slot.Trim(), StringComparison.OrdinalIgnoreCase)
+                          && !string.Equals(b.Status, Cancelled, StringComparison.OrdinalIgnoreCase));
+
+        private ActionResult Invalid(string field, string message) =>
+            ValidationProblem(new ValidationProblemDetails(new Dictionary<string, string[]> { [field] = [message] })
+                { Status = StatusCodes.Status400BadRequest, Title = "One or more validation errors occurred." });
+
+        private ObjectResult Forbid403(string message) =>
+            Problem(message, statusCode: StatusCodes.Status403Forbidden, title: "Forbidden");
     }
 }
