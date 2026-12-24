@@ -134,5 +134,29 @@ namespace DoWhatta.API.Product.Tests
             Assert.Equal(2500, rows[0].Amount);
             Assert.Equal(1, rows[0].BrandId);
         }
+    
+        [Fact]
+        public void Create_body_without_status_amount_or_brand_passes_model_validation()
+        {
+            var body = new AddBookingRequest { ApartmentId = 5, EventId = 7, BookingDate = Soon, TimeSlot = "10:00-12:00" };
+            var errors = new List<System.ComponentModel.DataAnnotations.ValidationResult>();
+            Assert.True(System.ComponentModel.DataAnnotations.Validator.TryValidateObject(body, new(body), errors, true), string.Join(";", errors.Select(e => e.ErrorMessage)));
+        }
+
+        [Fact]
+        public async Task Brand_partner_can_create_without_status_amount_or_brand()
+        {
+            var (c, rows) = Make("9990000001", "BrandPartner");
+            var r = await c.Create(new AddBookingRequest { ApartmentId = 5, EventId = 7, BookingDate = Soon, TimeSlot = "9-10" }, default);
+            Assert.NotNull(r.Value);
+            Assert.Equal("Pending", rows[0].Status);
+        }
+
+        [Fact]
+        public async Task Update_without_status_is_refused()
+        {
+            var (c, _) = Make("9990000001", "Admin");
+            Assert.Equal(400, Assert.IsAssignableFrom<ObjectResult>((await c.Update(1, new AddBookingRequest(), default)).Result).StatusCode);
+        }
     }
 }
