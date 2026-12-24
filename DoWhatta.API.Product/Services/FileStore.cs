@@ -37,6 +37,10 @@ namespace DoWhatta.API.Product.Services
         public string DataPath(long organizationId, string fileId) => Path.Combine(FolderFor(organizationId), fileId + ".bin");
         public string MetaPath(long organizationId, string fileId) => Path.Combine(FolderFor(organizationId), fileId + ".json");
 
+        /// <summary>The file with this id in the caller's organization, or null.</summary>
+        public Task<StoredFile?> FindForCaller(ClaimsPrincipal user, string fileId, CancellationToken ct) =>
+            Find(context.ResolveOrganizationId(user), fileId, ct);
+
         /// <summary>True when <paramref name="fileId"/> is a file of the caller's organization that the caller uploaded.</summary>
         public async Task<bool> IsUploadedBy(ClaimsPrincipal user, string fileId, CancellationToken ct)
         {

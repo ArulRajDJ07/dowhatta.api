@@ -34,5 +34,9 @@ namespace DoWhatta.Platform.Entities
         public int MaxVisitorsAllowed { get; set; }
         public string? SecurityProtocols { get; set; }
         public int FieldPartnerID { get; set; }
+        public string? State { get; set; }
+        public int? TotalHouseholds { get; set; }
+        /// <summary>Comma-separated ids of uploaded photo files (api/product/files), at most 10.</summary>
+        public string? Photos { get; set; }
     }
 }
