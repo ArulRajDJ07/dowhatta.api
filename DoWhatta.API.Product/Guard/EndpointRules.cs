@@ -62,6 +62,7 @@ namespace DoWhatta.API.Product.Guard
                     Add(rules, Text(r, "url"), Text(r, "httpMethod") ?? Text(r, "method") ?? "POST", pageKey, false, Array.Empty<FieldDto>(), reads);
         }
 
+        // For reads a {placeholder} segment never stands for "GetAll": tasks/{id} must not open the whole list tasks/GetAll.
         private static void Add(List<EndpointRule> rules, string? url, string method, string pageKey, bool isSave, IReadOnlyList<FieldDto> fields, bool reads = false)
         {
             if (string.IsNullOrWhiteSpace(url) || method.Equals("GET", StringComparison.OrdinalIgnoreCase) == !reads) return;
@@ -69,7 +70,7 @@ namespace DoWhatta.API.Product.Guard
             if (Uri.TryCreate(path, UriKind.Absolute, out var abs)) path = abs.AbsolutePath;
             path = path.Split('?')[0].Trim('/');
             var pattern = "^/?" + string.Join("/", path.Split('/').Select(seg =>
-                seg.Contains('{') ? "[^/]+" : Regex.Escape(seg))) + "/?$";
+                seg.Contains('{') ? (reads ? "(?!GetAll(?:/|$))[^/]+" : "[^/]+") : Regex.Escape(seg))) + "/?$";
             rules.Add(new EndpointRule(method.ToUpperInvariant(), new Regex(pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant), pageKey, isSave, fields));
         }
 

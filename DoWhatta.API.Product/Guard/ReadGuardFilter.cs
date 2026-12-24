@@ -2,6 +2,7 @@ using DoWhatta.API.Product.Apps.Konnet.Features.Home;
 using DoWhatta.Platform.Core.Runtime.Abstractions;
 using DoWhatta.API.Product.Security;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Configuration;
 using Microsoft.AspNetCore.Mvc.Filters;
 using System.Collections.Concurrent;
 
@@ -20,6 +21,7 @@ namespace DoWhatta.API.Product.Guard
     public sealed class ReadGuardFilter(
         IApplicationContextSnapshotStore snapshots,
         IProductContextResolver context,
+        IConfiguration config,
         ILogger<ReadGuardFilter> logger) : IAsyncResourceFilter
     {
         private static readonly ConcurrentDictionary<string, List<EndpointRule>> RulesBySnapshot = new();
@@ -37,9 +39,22 @@ namespace DoWhatta.API.Product.Guard
 
             var user = http.User;
             var orgId = context.ResolveOrganizationId(user);
+            // Tokens carry no productId and Runtime:DeploymentProductId defaults to 0, so the product may be unknown.
+            // ReadGuard:ProductId names it for this guard only (the write guard and other products are unaffected).
             var productId = context.ResolveProductId(user);
+            if (productId <= 0) productId = config.GetValue<long>("ReadGuard:ProductId");
             var snapshot = orgId > 0 && productId > 0 ? await snapshots.GetActiveSnapshot(orgId, productId, http.RequestAborted) : null;
-            if (snapshot is null || snapshot.Roles.Count == 0) { await next(); return; }
+            if (snapshot is null && config.GetValue<bool>("ReadGuard:DenyWithoutSnapshot") && !KonnetCaller.From(user).IsAdmin)
+            {
+                logger.LogWarning("Read {Path} refused: no published snapshot could be found for this caller.", path);
+                ctx.Result = Refused();
+                return;
+            }
+            if (snapshot is null || snapshot.Roles.Count == 0)
+            {
+                if (snapshot is null) logger.LogWarning("Read guard inactive for {Path}: product unknown. Set Runtime:DeploymentProductId or ReadGuard:ProductId.", path);
+                await next(); return;
+            }
 
             var rules = RulesBySnapshot.GetOrAdd(snapshot.SnapshotId, _ => EndpointRules.BuildReads(snapshot));
             var matches = EndpointRules.Match(rules, "GET", path.Value ?? string.Empty).ToList();
@@ -49,11 +64,13 @@ namespace DoWhatta.API.Product.Guard
             if (allowed) { await next(); return; }
 
             logger.LogInformation("Read {Path} refused: no page the caller's roles may open loads this list.", path);
-            ctx.Result = new ObjectResult(new ProblemDetails
-            {
-                Status = 403, Title = "You don't have access to do that.",
-                Detail = "Your role cannot see this list."
-            }) { StatusCode = 403, ContentTypes = { "application/problem+json" } };
+            ctx.Result = Refused();
         }
+
+        private static ObjectResult Refused() => new(new ProblemDetails
+        {
+            Status = 403, Title = "You don't have access to do that.",
+            Detail = "Your role cannot see this list."
+        }) { StatusCode = 403, ContentTypes = { "application/problem+json" } };
     }
 }

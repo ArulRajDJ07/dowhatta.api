@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Abstractions;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
@@ -27,15 +28,16 @@ namespace DoWhatta.API.Product.Tests
                     new FeatureDto { Key = "f", Pages =
                     {
                         new PageDto { Key = "all-tasks", AllowedRoles = { "Admin" }, WorkflowJson = Load("/api/product/partnertask/GetAll") },
+                        new PageDto { Key = "task-details", AllowedRoles = { "Admin", "FieldPartner" }, WorkflowJson = Load("/api/product/partnertask/{{Route.id}}") },
                         new PageDto { Key = "promote", AllowedRoles = { "Admin", "BrandPartner" }, WorkflowJson = Load("/api/product/apartments/GetAll") },
                     } }
                 }
             };
             if (withRoles)
             {
-                s.Roles.Add(new RoleDto { RoleKey = "Admin", Permissions = { "page.all-tasks.view", "page.promote.view" } });
+                s.Roles.Add(new RoleDto { RoleKey = "Admin", Permissions = { "page.all-tasks.view", "page.promote.view", "page.task-details.view" } });
                 s.Roles.Add(new RoleDto { RoleKey = "BrandPartner", Permissions = { "page.promote.view" } });
-                s.Roles.Add(new RoleDto { RoleKey = "FieldPartner", Permissions = { } });
+                s.Roles.Add(new RoleDto { RoleKey = "FieldPartner", Permissions = { "page.task-details.view" } });
             }
             return s;
         }
@@ -53,14 +55,21 @@ namespace DoWhatta.API.Product.Tests
             public string? ResolvePlatformUserId(ClaimsPrincipal u) => null;
         }
 
-        private static async Task<(int status, bool ran)> Get(string path, string role, bool withRoles = true)
+        private sealed class NoProduct : IProductContextResolver
+        {
+            public long ResolveOrganizationId(ClaimsPrincipal u) => 1;
+            public long ResolveProductId(ClaimsPrincipal u) => 0;
+            public string? ResolvePlatformUserId(ClaimsPrincipal u) => null;
+        }
+
+        private static async Task<(int status, bool ran)> Get(string path, string role, bool withRoles = true, IProductContextResolver? resolver = null, Dictionary<string, string?>? cfg = null)
         {
             var http = new DefaultHttpContext();
             http.Request.Method = "GET";
             http.Request.Path = path;
             http.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Role, role)], "test"));
             var ctx = new ResourceExecutingContext(new ActionContext(http, new RouteData(), new ActionDescriptor()), [], []);
-            var filter = new ReadGuardFilter(new FakeStore(Snapshot(withRoles)), new FakeContext(), NullLogger<ReadGuardFilter>.Instance);
+            var filter = new ReadGuardFilter(new FakeStore(Snapshot(withRoles)), resolver ?? new FakeContext(), new ConfigurationBuilder().AddInMemoryCollection(cfg ?? []).Build(), NullLogger<ReadGuardFilter>.Instance);
             var ran = false;
             await filter.OnResourceExecutionAsync(ctx, () => { ran = true; return Task.FromResult(new ResourceExecutedContext(ctx, [])); });
             return (ctx.Result is ObjectResult o ? o.StatusCode ?? 0 : 0, ran);
@@ -97,6 +106,28 @@ namespace DoWhatta.API.Product.Tests
         public async Task A_product_without_roles_in_its_snapshot_is_unchanged()
         {
             Assert.True((await Get("/api/product/partnertask/GetAll", "FieldPartner", withRoles: false)).ran);
+        }
+
+        [Fact]
+        public async Task A_task_details_page_does_not_open_the_whole_task_list()
+        {
+            Assert.Equal(403, (await Get("/api/product/partnertask/GetAll", "FieldPartner")).status);
+            Assert.Equal(403, (await Get("/api/product/partnertask/getall", "FieldPartner")).status);
+        }
+
+        [Fact]
+        public async Task Unknown_product_uses_the_configured_one_or_the_deny_switch()
+        {
+            var none = new NoProduct();
+            // default: unchanged (guard inactive)
+            Assert.True((await Get("/api/product/partnertask/GetAll", "FieldPartner", resolver: none)).ran);
+            // ReadGuard:ProductId finds the snapshot
+            Assert.Equal(403, (await Get("/api/product/partnertask/GetAll", "FieldPartner", resolver: none, cfg: new() { ["ReadGuard:ProductId"] = "1" })).status);
+            Assert.True((await Get("/api/product/partnertask/GetAll", "Admin", resolver: none, cfg: new() { ["ReadGuard:ProductId"] = "1" })).ran);
+            // deny switch: only Admin without a snapshot
+            var deny = new Dictionary<string, string?> { ["ReadGuard:DenyWithoutSnapshot"] = "true" };
+            Assert.Equal(403, (await Get("/api/product/partnertask/GetAll", "FieldPartner", resolver: none, cfg: deny)).status);
+            Assert.True((await Get("/api/product/partnertask/GetAll", "Admin", resolver: none, cfg: deny)).ran);
         }
     }
 }
