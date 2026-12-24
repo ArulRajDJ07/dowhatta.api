@@ -5,8 +5,8 @@
 
    1. Page "location" (feature partner-home, FieldPartner): says what is shared and when, and holds the switch. Saves with
       PUT /api/product/livelocation/me/consent. Its workflowJson "locationSharing" is what makes the web send the position
-      (only while the switch is on and a task is In Progress or Check-in). It has no menu entry yet: it opens at route
-      "location", and Arul decides where the link goes (for example a tile on the home or a row on Profile).
+      (only while the switch is on and a task is In Progress or Check-in). It opens at route "location", from a
+      "Share my location" row at the end of the Profile page (needs konnet-profile-and-menu.sql applied first).
    2. Admin "Field Partners" (page field-partners): a "Live location" section above the list, loaded from GET /api/product/livelocation.
    3. Add Apartment (page apartments/add, section "Basic info"): a "Pin the apartment's location" picker (Map field, posts Position).
       The Add Apartment form's other fields and its last step belong to the apartment photos work; this adds one field only.
@@ -70,6 +70,14 @@ IF NOT EXISTS (SELECT 1 FROM dbo.ProductRoleAccess WHERE ProductRoleId = @FieldP
   INSERT dbo.ProductRoleAccess (ProductRoleId, ProductFeatureId, FeaturePageId, CanEdit, CreatedAt)
   VALUES (@FieldPartnerRole, @FeatureId, @LocationPage, 1, @Now);
 
+/* A "Share my location" row (Button, 60, opening route "location") at the end of the Profile page's section. */
+DECLARE @ProfileSection int = (SELECT TOP 1 s.Id FROM dbo.PageSection s JOIN dbo.FeaturePage p ON p.Id = s.FeaturePageId
+                               WHERE p.ProductFeatureId = @FeatureId AND p.Slug = 'profile' AND s.PageTitle = 'My profile' AND s.IsDeleted = 0 AND p.IsDeleted = 0 ORDER BY s.Id);
+IF @ProfileSection IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.PageField WHERE PageSectionId = @ProfileSection AND EntityFieldName = 'ShareLocation' AND IsDeleted = 0)
+  INSERT dbo.PageField (PageSectionId, FieldName, FieldType, EntityFieldName, Value, DisplayOrder, IsRequired, IsVisible, IsReadOnly, Row, Width, IsActive, IsDeleted, CreatedAt)
+  SELECT @ProfileSection, N'Share my location', 60, 'ShareLocation', 'location', ISNULL(MAX(DisplayOrder), 0) + 1, 0, 1, 1, ISNULL(MAX(Row), 0) + 1, 12, 1, 0, @Now
+  FROM dbo.PageField WHERE PageSectionId = @ProfileSection AND IsDeleted = 0;
+
 /* ---------- 2. Admin live map (rows: fieldPartnerName, taskTitle, latitude, longitude from the API) ---------- */
 DECLARE @AdminPage int = (SELECT p.Id FROM dbo.FeaturePage p JOIN dbo.ProductFeature f ON f.Id = p.ProductFeatureId WHERE f.ProductId = @ProductId AND p.Slug = 'field-partners' AND p.IsDeleted = 0);
 IF NOT EXISTS (SELECT 1 FROM dbo.PageSection WHERE FeaturePageId = @AdminPage AND PageTitle = 'Live location' AND IsDeleted = 0)
@@ -109,6 +117,7 @@ SELECT 'location page' AS What, Id FROM dbo.FeaturePage WHERE ProductFeatureId =
 /* ---------- Undo (run by hand) ----------
 BEGIN TRAN;
 DECLARE @P int = (SELECT p.Id FROM dbo.FeaturePage p JOIN dbo.ProductFeature f ON f.Id = p.ProductFeatureId JOIN dbo.Product pr ON pr.Id = f.ProductId WHERE pr.Code = 'KONNET' AND p.Slug = 'location' AND p.IsDeleted = 0);
+UPDATE dbo.PageField SET IsDeleted = 1 WHERE EntityFieldName = 'ShareLocation' AND FieldType = 60;
 DELETE dbo.ProductRoleAccess WHERE FeaturePageId = @P;
 UPDATE dbo.PageField SET IsDeleted = 1 WHERE PageSectionId IN (SELECT Id FROM dbo.PageSection WHERE FeaturePageId = @P);
 UPDATE dbo.PageSection SET IsDeleted = 1 WHERE FeaturePageId = @P;
