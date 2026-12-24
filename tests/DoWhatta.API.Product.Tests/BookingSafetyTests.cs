@@ -45,10 +45,11 @@ namespace DoWhatta.API.Product.Tests
             public Task<List<Apartments>> MyApartments(KonnetCaller c, CancellationToken ct = default) => throw new NotSupportedException();
         }
 
-        private sealed class Bus(List<Booking> rows, IMapper mapper) : IMediator
+        private sealed class Bus(List<Booking> rows, IMapper mapper, bool clash = false) : IMediator
         {
             public Task<TResponse> Send<TResponse>(IRequest<TResponse> request, CancellationToken ct = default)
             {
+                if (clash) throw new Microsoft.EntityFrameworkCore.DbUpdateException("save", new Exception("Cannot insert duplicate key row ... UX_Booking_LiveSlot"));
                 var r = ((AddBookingCommand)(object)request).Request;
                 var b = mapper.Map<Booking>(r); b.Id = rows.Count + 1; rows.Add(b);
                 return Task.FromResult((TResponse)(object)mapper.Map<BookingResponse>(b));
@@ -63,7 +64,7 @@ namespace DoWhatta.API.Product.Tests
 
         private static readonly DateTime Soon = DateTime.UtcNow.Date.AddDays(3);
 
-        private static (BookingController c, List<Booking> bookings) Make(string mobile, string role, List<Booking>? shared = null)
+        private static (BookingController c, List<Booking> bookings) Make(string mobile, string role, List<Booking>? shared = null, bool clash = false)
         {
             var bookings = shared ?? new List<Booking>();
             string[] roles = [role];
@@ -75,7 +76,7 @@ namespace DoWhatta.API.Product.Tests
             };
             var events = new List<Event> { new() { Id = 7, EventName = "Fair", Category = "x" } };
             var mapper = new MapperConfiguration(c => c.AddProfile<BookingMapper>(), Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance).CreateMapper();
-            var c = new BookingController(new Bus(bookings, mapper), new Home(apts), new BookingRepo(bookings), new AptRepo(apts), new BrandRepo(brands), new EventRepo(events), mapper);
+            var c = new BookingController(new Bus(bookings, mapper, clash), new Home(apts), new BookingRepo(bookings), new AptRepo(apts), new BrandRepo(brands), new EventRepo(events), mapper);
             var claims = roles.Select(r => new Claim(ClaimTypes.Role, r)).Append(new Claim(ClaimTypes.MobilePhone, mobile));
             c.ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity(claims, "t")) } };
             return (c, bookings);
@@ -157,6 +158,13 @@ namespace DoWhatta.API.Product.Tests
         {
             var (c, _) = Make("9990000001", "Admin");
             Assert.Equal(400, Assert.IsAssignableFrom<ObjectResult>((await c.Update(1, new AddBookingRequest(), default)).Result).StatusCode);
+        }
+    
+        [Fact]
+        public async Task A_clash_caught_by_the_unique_index_returns_409()
+        {
+            var (c, _) = Make("9990000001", "BrandPartner", clash: true);
+            Assert.Equal(409, Assert.IsAssignableFrom<ObjectResult>((await c.Create(Req(), default)).Result).StatusCode);
         }
     }
 }
