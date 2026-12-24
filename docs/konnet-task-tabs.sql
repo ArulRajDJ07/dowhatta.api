@@ -22,5 +22,6 @@ SELECT Id, JSON_QUERY(WorkflowJson, '$.list') AS List FROM dbo.PageSection WHERE
 
 /* Undo:
 UPDATE dbo.PageSection SET WorkflowJson = JSON_MODIFY(WorkflowJson, '$.list.tabs', NULL), ModifiedAt = SYSDATETIMEOFFSET()
-WHERE Id = (SELECT TOP 1 s.Id FROM dbo.PageSection s JOIN dbo.FeaturePage p ON p.Id = s.FeaturePageId WHERE p.Slug = 'tasks' AND s.PageTitle = 'Tasks' AND s.IsDeleted = 0);
+WHERE Id = (SELECT TOP 1 s.Id FROM dbo.PageSection s JOIN dbo.FeaturePage p ON p.Id = s.FeaturePageId JOIN dbo.ProductFeature f ON f.Id = p.ProductFeatureId JOIN dbo.Product pr ON pr.Id = f.ProductId
+            WHERE pr.Code = 'KONNET' AND p.Slug = 'tasks' AND s.PageTitle = 'Tasks' AND s.IsDeleted = 0 AND p.IsDeleted = 0 ORDER BY s.Id);
 */
