@@ -55,15 +55,20 @@ IF NOT EXISTS (SELECT 1 FROM dbo.PageSection WHERE FeaturePageId = @LocationPage
           N'{"events":{"OnLoad":[{"action":"callApi","url":"/api/product/livelocation/me","httpMethod":"GET","bindAs":"object"}]}}');
 DECLARE @LocationSection int = (SELECT Id FROM dbo.PageSection WHERE FeaturePageId = @LocationPage AND PageTitle = 'Location sharing' AND IsDeleted = 0);
 
-/* Label (2) with the explanation, then the switch (ToggleSwitch, 19). */
+/* Label (2) texts (PageField.Value holds at most 512 characters, so the explanation is two labels), then the switch (ToggleSwitch, 19). */
 IF NOT EXISTS (SELECT 1 FROM dbo.PageField WHERE PageSectionId = @LocationSection AND EntityFieldName = 'About' AND IsDeleted = 0)
   INSERT dbo.PageField (PageSectionId, FieldName, FieldType, EntityFieldName, Value, DisplayOrder, IsRequired, IsVisible, IsReadOnly, Row, Width, IsActive, IsDeleted, CreatedAt)
   VALUES (@LocationSection, N'What is shared', 2, 'About',
-          N'Your phone''s position, about once a minute, only while this app is open and one of your tasks is In Progress or Check-in. Only your Admin can see it. Only your latest position is kept, nothing is saved as a trail, and it is deleted when the task is done, when it is 10 minutes old, or when you switch this off. You can switch it off at any time.',
+          N'Your phone''s position, about once a minute, only while this app is open and one of your tasks is In Progress or Check-in. Only your Admin can see it.',
           1, 0, 1, 1, 1, 12, 1, 0, @Now);
+IF NOT EXISTS (SELECT 1 FROM dbo.PageField WHERE PageSectionId = @LocationSection AND EntityFieldName = 'About2' AND IsDeleted = 0)
+  INSERT dbo.PageField (PageSectionId, FieldName, FieldType, EntityFieldName, Value, DisplayOrder, IsRequired, IsVisible, IsReadOnly, Row, Width, IsActive, IsDeleted, CreatedAt)
+  VALUES (@LocationSection, N'How long it is kept', 2, 'About2',
+          N'Only your latest position is kept, never a trail. It is deleted when the task is done, when it is 10 minutes old, or when you switch this off. You can switch it off at any time.',
+          2, 0, 1, 1, 2, 12, 1, 0, @Now);
 IF NOT EXISTS (SELECT 1 FROM dbo.PageField WHERE PageSectionId = @LocationSection AND EntityFieldName = 'sharing' AND IsDeleted = 0)
   INSERT dbo.PageField (PageSectionId, FieldName, FieldType, EntityFieldName, Value, DisplayOrder, IsRequired, IsVisible, IsReadOnly, Row, Width, IsActive, IsDeleted, CreatedAt)
-  VALUES (@LocationSection, N'Share my location while I work a task', 19, 'sharing', NULL, 2, 0, 1, 0, 2, 12, 1, 0, @Now);
+  VALUES (@LocationSection, N'Share my location while I work a task', 19, 'sharing', NULL, 3, 0, 1, 0, 3, 12, 1, 0, @Now);
 
 IF NOT EXISTS (SELECT 1 FROM dbo.ProductRoleAccess WHERE ProductRoleId = @FieldPartnerRole AND ProductFeatureId = @FeatureId
                AND (FeaturePageId IS NULL OR FeaturePageId = 0 OR FeaturePageId = @LocationPage))

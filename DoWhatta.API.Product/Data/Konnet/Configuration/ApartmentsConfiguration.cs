@@ -51,6 +51,12 @@ namespace DoWhatta.API.Product.Data.Konnet.Configuration
         builder.Property(x => x.SecurityProtocols);
 
             builder.Property(x => x.FieldPartnerID);
+
+            builder.Property(x => x.State).HasMaxLength(100);
+
+            builder.Property(x => x.TotalHouseholds);
+
+            builder.Property(x => x.Photos).HasMaxLength(2000);
         }
        }
    }

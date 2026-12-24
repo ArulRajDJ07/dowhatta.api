@@ -79,5 +79,15 @@ namespace DoWhatta.Platform.DTO.Features.Apartmentss.Models
 
 
         public string? SecurityProtocols { get; set; }
+
+
+        public string? State { get; set; }
+
+        /// <summary>Optional: empty or missing is stored as null.</summary>
+        [System.Text.Json.Serialization.JsonConverter(typeof(EmptyAsNullConverter<int>))]
+        public int? TotalHouseholds { get; set; }
+
+        /// <summary>Comma-separated ids of files uploaded through api/product/files.</summary>
+        public string? Photos { get; set; }
     }
 }

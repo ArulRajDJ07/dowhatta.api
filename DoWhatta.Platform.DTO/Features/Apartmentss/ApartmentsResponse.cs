@@ -38,5 +38,11 @@
         public int MaxVisitorsAllowed { get; set; }
 
         public string? SecurityProtocols { get; set; }
+
+        public string? State { get; set; }
+
+        public int? TotalHouseholds { get; set; }
+
+        public string? Photos { get; set; }
         }
     }

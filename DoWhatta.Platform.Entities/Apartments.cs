@@ -37,5 +37,9 @@ namespace DoWhatta.Platform.Entities
         /// <summary>Where the apartment is (pinned by the apartment partner on the map). Both null when not given.</summary>
         public decimal? Latitude { get; set; }
         public decimal? Longitude { get; set; }
+        public string? State { get; set; }
+        public int? TotalHouseholds { get; set; }
+        /// <summary>Comma-separated ids of uploaded photo files (api/product/files), at most 10.</summary>
+        public string? Photos { get; set; }
     }
 }

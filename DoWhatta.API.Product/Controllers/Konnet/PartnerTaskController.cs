@@ -31,6 +31,9 @@ namespace DoWhatta.API.Product.Controllers.Konnet
         [HttpPut("{id}")]
         public async Task<ActionResult<PartnerTaskResponse>> Update(int id, [FromBody] AddPartnerTaskRequest request, CancellationToken ct)
         {
+            // Only an Admin rewrites or reassigns a task. A field partner moves their own task on with PATCH {id}/status.
+            if (!KonnetCaller.From(User).IsAdmin)
+                return Problem("Only an Admin can change a task.", statusCode: StatusCodes.Status403Forbidden, title: "Forbidden");
             if (await NotApproved(request.FieldPartnerId, ct) is { } refused) return refused;
             request.Id = id;
             return await mediator.Send(new UpdatePartnerTaskCommand(request), ct);

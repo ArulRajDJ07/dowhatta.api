@@ -117,7 +117,7 @@ namespace DoWhatta.API.Product.Guard
         }
 
         /// <summary>Saves need edit on the page, row actions view. A page with no role attached is open to every signed-in user.</summary>
-        private static bool CanDo(ApplicationContextSnapshotDto snapshot, ClaimsPrincipal user, EndpointRule rule)
+        internal static bool CanDo(ApplicationContextSnapshotDto snapshot, ClaimsPrincipal user, EndpointRule rule)
         {
             var page = snapshot.Features.SelectMany(f => f.Pages).FirstOrDefault(p => string.Equals(p.Key, rule.PageKey, StringComparison.OrdinalIgnoreCase));
             if (page is null) return false;

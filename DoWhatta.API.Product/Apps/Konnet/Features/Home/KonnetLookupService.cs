@@ -21,6 +21,8 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
     /// <list type="bullet">
     /// <item><c>apartments</c>: an apartment partner (not admin) gets the apartments whose contact number is theirs;
     /// a brand partner (not admin) gets the apartments listed for booking (latest availability on, not suspended); everyone else gets all.</item>
+    /// <item><c>promotion-apartments</c>: for replying to a promotion post. An apartment partner gets their own apartments; a brand
+    /// partner gets the apartments that have replied to one of its posts; Admin and everyone else get none.</item>
     /// <item><c>brands</c>: a brand partner (not admin) gets the brands whose phone is theirs; everyone else all.</item>
     /// <item><c>fieldpartners</c> (approved partners only; those without a name appear by mobile number), <c>events</c>, <c>event-categories</c>, <c>amenities</c>: all.</item>
     /// </list>
@@ -31,9 +33,11 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
         IBrandRepository brands,
         IFieldPartnerRepository fieldPartners,
         IEventRepository events,
-        IAmenitiesRepository amenities) : IKonnetLookupService, IscopedService
+        IAmenitiesRepository amenities,
+        IPromotionPostRepository promotionPosts,
+        IPromotionReplyRepository promotionReplies) : IKonnetLookupService, IscopedService
     {
-        public IReadOnlyCollection<string> Names { get; } = new[] { "apartments", "brands", "fieldpartners", "events", "event-categories", "amenities" };
+        public IReadOnlyCollection<string> Names { get; } = new[] { "apartments", "brands", "fieldpartners", "events", "event-categories", "amenities", "promotion-apartments" };
 
         /// <summary>
         /// A partner who registered through onboarding has no name yet (the draft row has an empty FullName until a later
@@ -53,6 +57,24 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
                         all = all.Where(a => caller.IsMine(a.ContactNumber)).ToList();
                     else if (!caller.IsAdmin && caller.Is(KonnetCaller.BrandPartner))
                         all = await home.ListedApartments(ct);
+                    return all.OrderBy(a => a.ApartmentName)
+                        .Select(a => new LookupItem(a.Id, string.IsNullOrWhiteSpace(a.City) ? a.ApartmentName : $"{a.ApartmentName}, {a.City}"))
+                        .ToList();
+                }
+                case "promotion-apartments":
+                {
+                    var all = (await apartments.FindAllAsync(a => !a.IsDeleted, ct)).ToList();
+                    if (!caller.IsAdmin && caller.Is(KonnetCaller.ApartmentPartner))
+                        all = all.Where(a => caller.IsMine(a.ContactNumber)).ToList();
+                    else if (!caller.IsAdmin && caller.Is(KonnetCaller.BrandPartner))
+                    {
+                        var myBrands = (await brands.FindAllAsync(ct)).Where(b => caller.IsMine(b.Phone)).Select(b => b.Id).ToHashSet();
+                        var myPosts = (await promotionPosts.FindAllAsync(ct)).Where(p => myBrands.Contains(p.BrandId)).Select(p => p.Id).ToHashSet();
+                        var replied = (await promotionReplies.FindAllAsync(ct)).Where(r => myPosts.Contains(r.PromotionPostId)
+                            && r.AuthorRole == DoWhatta.Platform.Entities.PromotionReplyAuthors.Apartment).Select(r => r.ApartmentId).ToHashSet();
+                        all = all.Where(a => replied.Contains(a.Id)).ToList();
+                    }
+                    else all = new();
                     return all.OrderBy(a => a.ApartmentName)
                         .Select(a => new LookupItem(a.Id, string.IsNullOrWhiteSpace(a.City) ? a.ApartmentName : $"{a.ApartmentName}, {a.City}"))
                         .ToList();

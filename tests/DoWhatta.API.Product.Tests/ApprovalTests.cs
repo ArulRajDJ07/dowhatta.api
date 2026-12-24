@@ -70,6 +70,38 @@ namespace DoWhatta.API.Product.Tests
         }
 
         [Fact]
+        public async Task Only_admin_can_create_or_change_a_partner_by_id()
+        {
+            var rows = new List<FieldPartner> { new() { Id = 1, MobileNumber = "9990000011", BankName = "SBI" } };
+            var changes = JsonDocument.Parse("{\"BankName\":\"Other\"}").RootElement;
+            foreach (var role in new[] { "FieldPartner", "ApartmentPartner", "BrandPartner" })
+            {
+                var c = WithUser(new global::FieldPartnerController(null!, Service(rows), null!), role);
+                Assert.Equal(403, Assert.IsType<ObjectResult>((await c.Create(new(), default)).Result).StatusCode);
+                Assert.Equal(403, Assert.IsType<ObjectResult>((await c.Update(1, new())).Result).StatusCode);
+                Assert.Equal(403, Assert.IsType<ObjectResult>((await c.Patch(1, changes, default)).Result).StatusCode);
+            }
+            Assert.Single(rows);
+            Assert.Equal("SBI", rows[0].BankName);
+
+            var admin = WithUser(new global::FieldPartnerController(null!, Service(rows), null!), "Admin");
+            Assert.Null((await admin.Patch(1, changes, default)).Result);
+            Assert.Equal("Other", rows[0].BankName);
+        }
+
+        [Fact]
+        public async Task Only_admin_can_rewrite_a_task()
+        {
+            var rows = new List<FieldPartner> { new() { Id = 1, ApprovalStatus = "Approved" } };
+            foreach (var role in new[] { "FieldPartner", "ApartmentPartner", "BrandPartner" })
+            {
+                var c = WithUser(new PartnerTaskController(null!, null!, null!, new Repo(rows), null!), role);
+                var denied = await c.Update(5, new AddPartnerTaskRequest { FieldPartnerId = 1 }, default);
+                Assert.Equal(403, Assert.IsType<ObjectResult>(denied.Result).StatusCode);
+            }
+        }
+
+        [Fact]
         public async Task Tasks_go_only_to_approved_partners()
         {
             var rows = new List<FieldPartner>
