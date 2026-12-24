@@ -70,5 +70,21 @@ COMMIT;
 
 SELECT s.Slug, ps.LayoutTemplate, LEFT(ps.WorkflowJson, 90) AS Workflow FROM @s s JOIN dbo.PageSection ps ON ps.Id = s.Id;
 
-/* Undo (by hand): set LayoutTemplate back to NULL on these four sections, WorkflowJson back to NULL on the first two,
-   the bookings field back to ApartmentId (and IsDeleted = 1 on EventName / BrandName), OptionsJson back to NULL. */
+/* Undo (run by hand). It assumes these sections had no layout template, no WorkflowJson (the first two) and no status
+   styles before this script, which is what the script's own checks look for; adjust if a section was set up otherwise.
+BEGIN TRAN;
+DECLARE @Ids TABLE (Id int);
+INSERT @Ids SELECT s.Id FROM dbo.PageSection s JOIN dbo.FeaturePage p ON p.Id = s.FeaturePageId JOIN dbo.ProductFeature f ON f.Id = p.ProductFeatureId JOIN dbo.Product pr ON pr.Id = f.ProductId
+  WHERE pr.Code = 'KONNET' AND s.IsDeleted = 0 AND p.IsDeleted = 0
+    AND ((p.Slug = 'field-partners' AND s.PageTitle = 'Partner list') OR (p.Slug = 'promote/requests' AND s.PageTitle = 'Requests')
+      OR (p.Slug = 'brand/dashboard' AND s.PageTitle = 'My bookings') OR (p.Slug = 'tasks' AND s.PageTitle = 'Tasks'));
+UPDATE dbo.PageSection SET LayoutTemplate = NULL WHERE Id IN (SELECT Id FROM @Ids);
+UPDATE s SET WorkflowJson = NULL FROM dbo.PageSection s JOIN dbo.FeaturePage p ON p.Id = s.FeaturePageId
+  WHERE s.Id IN (SELECT Id FROM @Ids) AND p.Slug IN ('field-partners', 'promote/requests');
+UPDATE dbo.PageField SET OptionsJson = NULL WHERE PageSectionId IN (SELECT Id FROM @Ids) AND EntityFieldName = 'Status' AND OptionsJson LIKE N'%"Style"%';
+UPDATE f SET EntityFieldName = 'ApartmentId' FROM dbo.PageField f JOIN dbo.PageSection s ON s.Id = f.PageSectionId JOIN dbo.FeaturePage p ON p.Id = s.FeaturePageId
+  WHERE p.Slug = 'brand/dashboard' AND s.Id IN (SELECT Id FROM @Ids) AND f.EntityFieldName = 'ApartmentName' AND f.IsDeleted = 0;
+UPDATE f SET IsDeleted = 1 FROM dbo.PageField f JOIN dbo.PageSection s ON s.Id = f.PageSectionId JOIN dbo.FeaturePage p ON p.Id = s.FeaturePageId
+  WHERE p.Slug = 'brand/dashboard' AND s.Id IN (SELECT Id FROM @Ids) AND f.EntityFieldName = 'EventName';
+COMMIT;
+   Field order (DisplayOrder) is not restored. */
