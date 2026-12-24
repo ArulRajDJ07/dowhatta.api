@@ -63,6 +63,26 @@ COMMIT;
 
 SELECT s.Slug, s.Title, ps.LayoutTemplate FROM @s s JOIN dbo.PageSection ps ON ps.Id = s.Id;
 
-/* Undo (by hand): set LayoutTemplate back to NULL on these sections, remove list.refresh from the home lists
-   (JSON_MODIFY(WorkflowJson, '$.list.refresh', NULL)), IsDeleted = 1 on the EventName / BrandName / ApartmentName
-   fields added to availability/bookings, and OptionsJson back to NULL on the Status fields given badges here. */
+/* Undo (run by hand, Konnet only). It assumes these sections had no layout template, no list.refresh and no status badges
+   before this script, which is what the script's own checks look for; adjust if a section was set up otherwise. Field order
+   (DisplayOrder, Row) is not restored. The three name fields on availability/bookings are removed; if that page already
+   had any of them before this script, restore those by hand.
+BEGIN TRAN;
+DECLARE @Ids TABLE (Id int, Slug nvarchar(256));
+INSERT @Ids (Id, Slug)
+SELECT s.Id, p.Slug FROM dbo.PageSection s JOIN dbo.FeaturePage p ON p.Id = s.FeaturePageId JOIN dbo.ProductFeature f ON f.Id = p.ProductFeatureId JOIN dbo.Product pr ON pr.Id = f.ProductId
+WHERE pr.Code = 'KONNET' AND s.IsDeleted = 0 AND p.IsDeleted = 0
+  AND ((p.Slug = 'home/apartment-partner' AND s.PageTitle IN ('My apartments', 'Upcoming bookings', 'Quick actions'))
+    OR (p.Slug = 'availability/bookings' AND s.PageTitle = 'Bookings') OR (p.Slug = 'apartments' AND s.PageTitle = 'Apartments')
+    OR (p.Slug = 'home/field-partner' AND s.PageTitle IN ('Later tasks', 'My apartments'))
+    OR (p.Slug = 'admin/approvals' AND s.PageTitle = 'Pending approvals') OR (p.Slug = 'admin/dashboard' AND s.PageTitle = 'Approve Partners'));
+UPDATE dbo.PageSection SET LayoutTemplate = NULL, ModifiedAt = SYSDATETIMEOFFSET() WHERE Id IN (SELECT Id FROM @Ids);
+UPDATE ps SET WorkflowJson = JSON_MODIFY(ps.WorkflowJson, '$.list.refresh', NULL), ModifiedAt = SYSDATETIMEOFFSET()
+FROM dbo.PageSection ps JOIN @Ids i ON i.Id = ps.Id WHERE i.Slug LIKE 'home/%' AND ISJSON(ps.WorkflowJson) = 1 AND JSON_VALUE(ps.WorkflowJson, '$.list.refresh') = 'false';
+UPDATE fd SET OptionsJson = NULL, ModifiedAt = SYSDATETIMEOFFSET() FROM dbo.PageField fd JOIN @Ids i ON i.Id = fd.PageSectionId
+WHERE fd.EntityFieldName = 'Status' AND fd.IsDeleted = 0 AND fd.OptionsJson LIKE N'%"Style"%'
+  AND (i.Slug = 'admin/approvals' OR i.Slug = 'availability/bookings' OR i.Id IN (SELECT Id FROM @Ids WHERE Slug = 'home/apartment-partner'));
+UPDATE fd SET IsDeleted = 1, ModifiedAt = SYSDATETIMEOFFSET() FROM dbo.PageField fd JOIN @Ids i ON i.Id = fd.PageSectionId
+WHERE i.Slug = 'availability/bookings' AND fd.IsDeleted = 0 AND fd.EntityFieldName IN ('EventName', 'BrandName', 'ApartmentName');
+COMMIT;
+*/

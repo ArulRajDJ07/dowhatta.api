@@ -40,8 +40,10 @@ COMMIT;
 SELECT 'promote' AS Page, LayoutTemplate, JSON_QUERY(WorkflowJson, '$.events.OnRowClick') AS RowClick FROM dbo.PageSection WHERE Id = @Apartments;
 
 /* Undo:
-DECLARE @A int = (SELECT TOP 1 s.Id FROM dbo.PageSection s JOIN dbo.FeaturePage p ON p.Id = s.FeaturePageId WHERE p.Slug = 'promote' AND s.PageTitle = 'Available apartments' AND s.IsDeleted = 0);
-DECLARE @B int = (SELECT TOP 1 Id FROM dbo.FeaturePage WHERE Slug = 'promote/book' AND IsDeleted = 0);
+DECLARE @A int = (SELECT TOP 1 s.Id FROM dbo.PageSection s JOIN dbo.FeaturePage p ON p.Id = s.FeaturePageId JOIN dbo.ProductFeature f ON f.Id = p.ProductFeatureId JOIN dbo.Product pr ON pr.Id = f.ProductId
+                  WHERE pr.Code = 'KONNET' AND p.Slug = 'promote' AND s.PageTitle = 'Available apartments' AND s.IsDeleted = 0 AND p.IsDeleted = 0 ORDER BY s.Id);
+DECLARE @B int = (SELECT TOP 1 p.Id FROM dbo.FeaturePage p JOIN dbo.ProductFeature f ON f.Id = p.ProductFeatureId JOIN dbo.Product pr ON pr.Id = f.ProductId
+                  WHERE pr.Code = 'KONNET' AND p.Slug = 'promote/book' AND p.IsDeleted = 0 ORDER BY p.Id);
 UPDATE dbo.PageSection SET LayoutTemplate = NULL, WorkflowJson = JSON_MODIFY(WorkflowJson, '$.events.OnRowClick', NULL), ModifiedAt = SYSDATETIMEOFFSET() WHERE Id = @A;
 UPDATE fd SET fd.Value = NULL, fd.ModifiedAt = SYSDATETIMEOFFSET() FROM dbo.PageField fd JOIN dbo.PageSection s ON s.Id = fd.PageSectionId
 WHERE s.FeaturePageId = @B AND fd.EntityFieldName = 'ApartmentId' AND fd.Value = N'{{Query.apartmentId}}';
