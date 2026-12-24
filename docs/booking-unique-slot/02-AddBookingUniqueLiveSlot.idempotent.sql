@@ -1,5 +1,9 @@
 -- Product database. Idempotent. NOT applied anywhere; applying needs Arul's yes.
 -- Aborts with no change if live duplicate bookings exist (run 01-find-duplicate-bookings.select.sql first).
+-- Filtered indexes need QUOTED_IDENTIFIER ON; sqlcmd defaults it to OFF, so set it explicitly.
+SET QUOTED_IDENTIFIER ON;
+GO
+
 IF NOT EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = N'20261224141340_AddBookingUniqueLiveSlot')
 BEGIN
     IF EXISTS (SELECT 1 FROM dbo.Booking WHERE Status <> N'Cancelled'
