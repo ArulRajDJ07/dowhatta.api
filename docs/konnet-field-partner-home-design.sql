@@ -108,7 +108,27 @@ BEGIN
   WHERE PageSectionId = @Next AND IsDeleted = 0 AND EntityFieldName NOT IN (SELECT EntityFieldName FROM @nextCols);
   UPDATE dbo.PageSection SET DisplayOrder = 3, ModifiedAt = @Now WHERE Id = @Actions;
   UPDATE dbo.PageSection SET DisplayOrder = 4, ModifiedAt = @Now WHERE Id = @Tasks;
+  -- A tap opens the task; its Start button is the tasks page's own start action (same request and rule).
+  UPDATE dbo.PageSection
+  SET WorkflowJson = JSON_MODIFY(JSON_MODIFY(WorkflowJson, '$.events.OnRowClick', JSON_QUERY(N'[{"action":"navigate","route":"tasks/{{Row.id}}"}]')),
+                     '$.rowActions', JSON_QUERY(N'[{"key":"start","label":"Start","httpMethod":"PATCH","url":"/api/product/partnertask/{{Row.id}}/status","body":{"status":"In Progress"},"hideWhen":{"status":"In Progress"}}]')),
+      ModifiedAt = @Now
+  WHERE Id = @Next AND ISJSON(WorkflowJson) = 1;
 END
+
+/* 4c. Tile notes from the home's data ("3 today", "2 added"): the tiles section loads the home object, and a tile's
+       tooltip is its note with {path} parts filled from it. */
+UPDATE dbo.PageSection
+SET WorkflowJson = N'{"events":{"OnLoad":[{"action":"callApi","url":"' + @Home + N'","httpMethod":"GET","bindAs":"object"}]}}', ModifiedAt = @Now
+WHERE Id = @Actions AND (WorkflowJson IS NULL OR WorkflowJson NOT LIKE N'%callApi%');
+UPDATE dbo.PageField SET Tooltip = N'{todayProgress.total} today', ModifiedAt = @Now WHERE PageSectionId = @Actions AND EntityFieldName = N'AllTasks' AND IsDeleted = 0;
+UPDATE dbo.PageField SET Tooltip = N'{apartmentsAdded} added', ModifiedAt = @Now WHERE PageSectionId = @Actions AND EntityFieldName = N'MyApartments' AND IsDeleted = 0;
+
+/* 4d. The Start button needs the Field Partner to be allowed to act on this page (as on the tasks page). The home has
+       no inputs, so this only turns on its buttons. */
+UPDATE a SET a.CanEdit = 1
+FROM dbo.ProductRoleAccess a JOIN dbo.ProductRole r ON r.Id = a.ProductRoleId
+WHERE a.FeaturePageId = @PageId AND r.RoleKey = N'FieldPartner' AND a.CanEdit = 0;
 
 /* 5. Sections the design's home doesn't have: hidden, not deleted (show them again in Studio). */
 UPDATE dbo.PageSection SET IsVisible = 0, ModifiedAt = @Now
