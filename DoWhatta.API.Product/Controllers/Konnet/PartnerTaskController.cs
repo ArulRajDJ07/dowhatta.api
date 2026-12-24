@@ -1,4 +1,5 @@
 using DoWhatta.API.Product.Apps.Konnet.Features.Home;
+using DoWhatta.API.Product.Apps.Konnet.Features.LiveLocation;
 using DoWhatta.API.Product.Apps.Konnet.Features.PartnerTasks;
 using DoWhatta.API.Product.Data.Konnet.Repositories.Interfaces;
 using DoWhatta.Platform.DTO.Features.PartnerTasks.Models;
@@ -12,7 +13,7 @@ namespace DoWhatta.API.Product.Controllers.Konnet
     [Authorize]
     [Route("api/product/[controller]")]
     [ApiController]
-    public class PartnerTaskController(IMediator mediator, IKonnetHomeService home, IPartnerTaskRepository tasks, IFieldPartnerRepository partners) : ControllerBase
+    public class PartnerTaskController(IMediator mediator, IKonnetHomeService home, IPartnerTaskRepository tasks, IFieldPartnerRepository partners, ILiveLocationService live) : ControllerBase
     {
         /// <summary>Allowed task statuses, as the Add Task page lists them.</summary>
         public static readonly string[] Statuses = { "Pending", "In Progress", "Check-in", "Completed" };
@@ -100,6 +101,7 @@ namespace DoWhatta.API.Product.Controllers.Konnet
             task.Status = status;
             if (request.Notes is not null) task.Notes = request.Notes;
             task = await tasks.UpdateAsync(task, ct);
+            await live.ForgetIfIdle(task.FieldPartnerId, DateTime.UtcNow, ct);   // a finished task ends location sharing
             return (await home.MyTasksFor(task.FieldPartnerId, ct)).First(t => t.Id == task.Id);
         }
     }

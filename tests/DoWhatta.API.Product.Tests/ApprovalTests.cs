@@ -77,7 +77,7 @@ namespace DoWhatta.API.Product.Tests
                 new() { Id = 1, ApprovalStatus = "Approved" }, new() { Id = 2, ApprovalStatus = "Pending" },
                 new() { Id = 3, ApprovalStatus = "Rejected" }
             };
-            var controller = WithUser(new PartnerTaskController(null!, null!, null!, new Repo(rows)), "Admin");
+            var controller = WithUser(new PartnerTaskController(null!, null!, null!, new Repo(rows), null!), "Admin");
             foreach (var id in new[] { 2, 3, 99 })
             {
                 var result = await controller.Create(new AddPartnerTaskRequest { FieldPartnerId = id }, default);
