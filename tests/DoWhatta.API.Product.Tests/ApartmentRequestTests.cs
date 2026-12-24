@@ -34,5 +34,18 @@ namespace DoWhatta.API.Product.Tests
             Assert.Equal(12, ok.MaxVisitorsAllowed);
             Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<AddApartmentsRequest>("{\"bookingCharges\":\"abc\"}", Web));
         }
+
+        [Theory]
+        [InlineData("12.9716,77.5946", 12.9716, 77.5946)]
+        [InlineData("12.9716, 77.5946", 12.9716, 77.5946)]
+        [InlineData("95,77", null, null)]
+        [InlineData("0,0", null, null)]
+        [InlineData("here", null, null)]
+        public void The_map_pin_text_fills_latitude_and_longitude_only_when_valid(string text, double? lat, double? lng)
+        {
+            var request = JsonSerializer.Deserialize<AddApartmentsRequest>("{\"position\":\"" + text + "\"}", Web)!;
+            Assert.Equal((decimal?)lat, request.Latitude);
+            Assert.Equal((decimal?)lng, request.Longitude);
+        }
     }
 }
