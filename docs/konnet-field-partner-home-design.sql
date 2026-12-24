@@ -154,4 +154,10 @@ UPDATE s SET DisplayOrder = v.o FROM dbo.PageSection s JOIN (VALUES (N'Today''s 
 UPDATE f SET FieldName = N'Tasks today' FROM dbo.PageField f JOIN dbo.PageSection s ON s.Id = f.PageSectionId WHERE s.FeaturePageId = @P AND s.PageTitle = N'Today''s progress' AND f.EntityFieldName = N'Total';
 UPDATE f SET IsVisible = 1 FROM dbo.PageField f JOIN dbo.PageSection s ON s.Id = f.PageSectionId WHERE s.FeaturePageId = @P AND s.PageTitle IN (N'My tasks', N'Next task');
 UPDATE f SET IsVisible = 0 FROM dbo.PageField f JOIN dbo.PageSection s ON s.Id = f.PageSectionId WHERE s.FeaturePageId = @P AND f.EntityFieldName IN (N'MyApartments', N'Profile', N'TaskType');
+-- Tile notes (4c) and the Field Partner's edit right on this page (4d). Step 4d only turned CanEdit on where it was 0, so this
+-- turns it back off for that role on this page only; skip that line if the role had edit on the home before this script.
+UPDATE f SET Tooltip = NULL FROM dbo.PageField f JOIN dbo.PageSection s ON s.Id = f.PageSectionId
+  WHERE s.FeaturePageId = @P AND s.PageTitle = N'Quick actions' AND f.EntityFieldName IN (N'AllTasks', N'MyApartments') AND f.Tooltip IN (N'{todayProgress.total} today', N'{apartmentsAdded} added');
+UPDATE dbo.PageSection SET WorkflowJson = NULL WHERE FeaturePageId = @P AND PageTitle = N'Quick actions' AND IsDeleted = 0 AND WorkflowJson = N'{"events":{"OnLoad":[{"action":"callApi","url":"/api/product/konnet/home/field-partner","httpMethod":"GET","bindAs":"object"}]}}';
+UPDATE a SET a.CanEdit = 0 FROM dbo.ProductRoleAccess a JOIN dbo.ProductRole r ON r.Id = a.ProductRoleId WHERE a.FeaturePageId = @P AND r.RoleKey = N'FieldPartner';
 */
