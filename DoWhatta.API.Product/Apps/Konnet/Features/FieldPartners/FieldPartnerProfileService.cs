@@ -22,7 +22,16 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.FieldPartners
 
         /// <summary>Creates the signed-in partner's record on first save, then changes only the fields present.</summary>
         Task<FieldPartnerProfileResponse> PatchMine(string mobileNumber, JsonElement changes, CancellationToken ct = default);
+
+        /// <summary>Sets Pending, Approved or Rejected. Callers must already have checked that the caller is an Admin.</summary>
+        Task<FieldPartnerResponse> SetApprovalStatus(int id, string status, CancellationToken ct = default);
+
+        /// <summary>Partners waiting for approval, oldest first, for the Admin's Approve Partners list.</summary>
+        Task<List<PendingPartnerItem>> ListPending(CancellationToken ct = default);
     }
+
+    /// <summary>One row of the Approve Partners list. <c>Name</c> falls back to the mobile number when the partner has not entered a name.</summary>
+    public sealed record PendingPartnerItem(int Id, string Name, string? City, string? MobileNumber, string ApprovalStatus);
 
     /// <summary>
     /// Partial updates for field partners, for onboarding that saves the profile and the documents on separate
@@ -36,7 +45,8 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.FieldPartners
         private static readonly HashSet<string> NotPatchable = new(StringComparer.OrdinalIgnoreCase)
         {
             nameof(FieldPartner.Id), nameof(FieldPartner.OrganizationId), nameof(FieldPartner.IsDeleted),
-            nameof(FieldPartner.CreatedAt), nameof(FieldPartner.ModifiedAt), nameof(FieldPartner.ModifiedBy)
+            nameof(FieldPartner.CreatedAt), nameof(FieldPartner.ModifiedAt), nameof(FieldPartner.ModifiedBy),
+            nameof(FieldPartner.ApprovalStatus)   // only the Admin approve / reject endpoints change it
         };
 
         private static readonly Dictionary<string, PropertyInfo> Patchable = typeof(FieldPartner)
@@ -52,6 +62,22 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.FieldPartners
             Apply(partner, changes, lockMobile: false);
             return ToResponse(await repository.UpdateAsync(partner, ct));
         }
+
+        public async Task<FieldPartnerResponse> SetApprovalStatus(int id, string status, CancellationToken ct = default)
+        {
+            var partner = await repository.FindByIdAsync(id, ct) ?? throw new KeyNotFoundException($"Field partner {id} not found.");
+            partner.ApprovalStatus = status;
+            return mapper.Map<FieldPartnerResponse>(await repository.UpdateAsync(partner, ct));
+        }
+
+        public async Task<List<PendingPartnerItem>> ListPending(CancellationToken ct = default) =>
+            (await repository.FindAllAsync(p => !p.IsDeleted && p.ApprovalStatus == ApprovalStatuses.Pending, ct))
+                .OrderBy(p => p.Id)
+                .Select(p => new PendingPartnerItem(
+                    p.Id,
+                    !string.IsNullOrWhiteSpace(p.FullName) ? p.FullName : (!string.IsNullOrWhiteSpace(p.MobileNumber) ? p.MobileNumber : $"Partner {p.Id}"),
+                    p.City, p.MobileNumber, p.ApprovalStatus))
+                .ToList();
 
         public async Task<FieldPartnerProfileResponse?> GetMine(string mobileNumber, CancellationToken ct = default)
         {
