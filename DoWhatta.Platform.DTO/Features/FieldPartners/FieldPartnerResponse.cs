@@ -36,6 +36,8 @@ namespace DoWhatta.Platform.DTO.Features.FieldPartners.Models
 
         public string DrivingLicense { get; set; }
 
+        public string? PanCard { get; set; }
+
         public string? RCBook { get; set; }
 
         public string AccountHolderName { get; set; }

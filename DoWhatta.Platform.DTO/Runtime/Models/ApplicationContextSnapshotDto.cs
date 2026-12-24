@@ -123,6 +123,14 @@ namespace DoWhatta.Platform.DTO.Runtime.Models
     {
         [JsonPropertyName("value")] public string Value { get; set; } = default!;
         [JsonPropertyName("text")] public string Text { get; set; } = default!;
+        /// <summary>Optional second line under the choice (choice screens, e.g. "Driving license required").</summary>
+        [JsonPropertyName("description"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Description { get; set; }
+        /// <summary>Optional icon class, e.g. "fas fa-motorcycle".</summary>
+        [JsonPropertyName("icon"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Icon { get; set; }
+        /// <summary>True when picking this choice asks the user to type their own value ("Other").</summary>
+        [JsonPropertyName("freeText"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? FreeText { get; set; }
+        /// <summary>Placeholder of that typed value.</summary>
+        [JsonPropertyName("placeholder"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Placeholder { get; set; }
     }
 
     public sealed class FieldOptionsSourceDto

@@ -87,6 +87,7 @@ namespace DoWhatta.API
 
             // Server-side re-check of every write: caller, tenant, role and the published field rules (see WriteGuardFilter).
             builder.Services.AddScoped<WriteGuardFilter>();
+            builder.Services.AddScoped<DoWhatta.API.Product.Services.FileStore>();
             builder.Services.Configure<MvcOptions>(o =>
             {
                 o.Filters.AddService<WriteGuardFilter>(order: -100);

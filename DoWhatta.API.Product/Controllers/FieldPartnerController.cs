@@ -12,8 +12,11 @@ using Microsoft.AspNetCore.Authorization;
 [Authorize]
 [Route("api/product/[controller]")]
     [ApiController]
-    public class FieldPartnerController(IMediator mediator, IFieldPartnerProfileService profiles) : ControllerBase
+    public class FieldPartnerController(IMediator mediator, IFieldPartnerProfileService profiles, DoWhatta.API.Product.Services.FileStore files) : ControllerBase
     {
+        /// <summary>Fields of the signed-in partner that hold an uploaded file id.</summary>
+        private static readonly string[] FileFields = ["PanCard", "ProfilePhoto", "DrivingLicense"];
+
         [HttpGet("GetAll")]
         public async Task<List<FieldPartnerResponse>> GetAll() =>
             await mediator.Send(new FindAllFieldPartnerQuery());
@@ -50,6 +53,20 @@ using Microsoft.AspNetCore.Authorization;
         {
             var mobile = User.FindFirstValue(ClaimTypes.MobilePhone);
             if (string.IsNullOrWhiteSpace(mobile)) return Problem("Sign in with your mobile number (OTP) first.", statusCode: StatusCodes.Status403Forbidden, title: "Forbidden");
+
+            // Document fields hold the id of a file the caller uploaded (api/product/files), nothing else.
+            if (changes.ValueKind == JsonValueKind.Object)
+            {
+                var errors = new Dictionary<string, string[]>();
+                foreach (var prop in changes.EnumerateObject().Where(p => FileFields.Contains(p.Name, StringComparer.OrdinalIgnoreCase)))
+                {
+                    var id = prop.Value.ValueKind == JsonValueKind.String ? prop.Value.GetString() : null;
+                    if (string.IsNullOrWhiteSpace(id)) continue;   // empty is handled by the required-field rules
+                    if (!await files.IsUploadedBy(User, id, ct)) errors[prop.Name] = ["Upload the file again"];
+                }
+                if (errors.Count > 0)
+                    return ValidationProblem(new ValidationProblemDetails(errors) { Status = 400, Title = "One or more validation errors occurred." });
+            }
             return await profiles.PatchMine(mobile, changes, ct);
         }
 

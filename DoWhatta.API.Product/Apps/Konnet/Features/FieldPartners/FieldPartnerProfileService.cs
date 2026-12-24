@@ -109,6 +109,10 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.FieldPartners
                     continue;
                 }
 
+                // The partner's own save ignores nulls: a field the screen hides (e.g. driving license for a partner
+                // without a bike) arrives as null and must neither fail nor clear what is stored.
+                if (lockMobile && field.Value.ValueKind == JsonValueKind.Null) continue;
+
                 object? value;
                 try { value = field.Value.Deserialize(prop.PropertyType, Json); }
                 catch (JsonException) { errors.Add($"'{prop.Name}' has the wrong type."); continue; }
