@@ -7,6 +7,7 @@ using DoWhatta.Platform.Entities;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace DoWhatta.API.Product.Controllers.Konnet
 {
@@ -73,14 +74,15 @@ namespace DoWhatta.API.Product.Controllers.Konnet
             }
 
             if (await SlotTaken(apartment.Id, date, slot, exceptId: null, ct))
-                return Problem("This apartment is already booked for that date and time slot.", statusCode: StatusCodes.Status409Conflict, title: "Conflict");
+                return SlotTakenProblem();
 
             request.BrandId = brand.Id;
             request.BookingDate = date;
             request.TimeSlot = slot;
             request.Amount = apartment.BookingCharges;
             request.Status = Pending;
-            return await mediator.Send(new AddBookingCommand(request), ct);
+            try { return await mediator.Send(new AddBookingCommand(request), ct); }
+            catch (DbUpdateException ex) when (IsSlotClash(ex)) { return SlotTakenProblem(); }
         }
 
         /// <summary>
@@ -106,11 +108,18 @@ namespace DoWhatta.API.Product.Controllers.Konnet
 
             if (!string.Equals(status, Cancelled, StringComparison.OrdinalIgnoreCase)
                 && await SlotTaken(booking.ApartmentId, booking.BookingDate.Date, booking.TimeSlot, exceptId: booking.Id, ct))
-                return Problem("Another booking already holds that date and time slot.", statusCode: StatusCodes.Status409Conflict, title: "Conflict");
+                return SlotTakenProblem();
 
             booking.Status = status;
-            return mapper.Map<BookingResponse>(await bookings.UpdateAsync(booking, ct));
+            try { return mapper.Map<BookingResponse>(await bookings.UpdateAsync(booking, ct)); }
+            catch (DbUpdateException ex) when (IsSlotClash(ex)) { return SlotTakenProblem(); }
         }
+
+        private ObjectResult SlotTakenProblem() =>
+            Problem("This apartment is already booked for that date and time slot.", statusCode: StatusCodes.Status409Conflict, title: "Conflict");
+
+        /// <summary>The unique index UX_Booking_LiveSlot caught a clash that the check above missed (two requests at the same instant).</summary>
+        private static bool IsSlotClash(DbUpdateException ex) => ex.InnerException?.Message.Contains("UX_Booking_LiveSlot") == true;
 
         private async Task<bool> SlotTaken(int apartmentId, DateTime date, string slot, int? exceptId, CancellationToken ct) =>
             (await bookings.FindAllAsync(b => b.ApartmentId == apartmentId, ct))
