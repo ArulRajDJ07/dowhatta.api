@@ -210,7 +210,8 @@ namespace DoWhatta.API.Product.Tests
             Assert.Equal(2, (await w.Service.Details(Caller("Admin", "9000000000"), 1, default)).Value!.Replies.Count);
             Assert.Equal(404, (await w.Service.Details(Caller("BrandPartner", "9990000002"), 1, default)).Status);
             Assert.Equal("Can reply", (await w.Service.Details(Caller("ApartmentPartner", "9880000010"), 1, default)).Value!.Access);
-            Assert.Equal("View only", (await w.Service.Details(Caller("BrandPartner", "9990000001"), 1, default)).Value!.Access);
+            Assert.Equal("Can comment", (await w.Service.Details(Caller("BrandPartner", "9990000001"), 1, default)).Value!.Access);
+            Assert.Equal("View only", (await w.Service.Details(Caller("Admin", "9000000000"), 1, default)).Value!.Access);
 
             Assert.Equal(new[] { 1 }, (await w.Service.ListFor(Caller("BrandPartner", "9990000001"), default)).Select(p => p.Id));
             Assert.Equal(new[] { 2, 1 }, (await w.Service.ListFor(Caller("Admin", null), default)).Select(p => p.Id));
@@ -220,10 +221,35 @@ namespace DoWhatta.API.Product.Tests
             Assert.Equal("₹50,000 - ₹100,000", row.Budget);
         }
 
+        [Fact]
+        public async Task Brand_comment_box_sends_no_decision_and_that_means_a_comment()
+        {
+            var w = new World();
+            await w.Service.Reply(Caller("ApartmentPartner", "9880000010"), 1, R("Negotiate", "80k?"), default);
+            var owner = Caller("BrandPartner", "9990000001");
+            Assert.Equal("Can comment", (await w.Service.Details(owner, 1, default)).Value!.Access);
+            var done = await w.Service.Reply(owner, 1, new PromotionReplyRequest { Message = "Agreed", ApartmentId = 10 }, default);
+            Assert.True(done.Ok);
+            Assert.Equal(PromotionDecisions.Comment, w.Replies.Last().Decision);
+            // An apartment partner sending no decision is still refused
+            Assert.Equal(400, (await w.Service.Reply(Caller("ApartmentPartner", "9880000010"), 1, new PromotionReplyRequest { Message = "hi" }, default)).Status);
+        }
+
         // ---- who may post / change a promotion ---------------------------------------------------------------
 
         private static PromotionPostController PostApi(World w, string role, string? mobile) =>
             WithUser(new PromotionPostController(null!, w.Service, new PostRepo(w.Posts), new BrandRepo(w.Brands)), role, mobile);
+
+        [Theory]
+        [InlineData("Pending")]
+        [InlineData("Rejected")]
+        public async Task A_brand_that_is_not_approved_cannot_post(string status)
+        {
+            var w = new World();
+            w.Brands[0].Status = status;
+            var result = await PostApi(w, "BrandPartner", "9990000001").Create(new() { Title = "t", Description = "d", Status = "Open" }, default);
+            Assert.Equal(403, Assert.IsType<ObjectResult>(result.Result).StatusCode);
+        }
 
         [Fact]
         public async Task A_brand_cannot_change_another_brands_promotion()

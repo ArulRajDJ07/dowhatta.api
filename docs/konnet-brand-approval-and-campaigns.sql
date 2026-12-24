@@ -11,9 +11,10 @@
       The Brand Partner's "Promote" menu item opens it.
    3. Promotion Requests (promote/requests): loads GET promotionpost/requests (what the caller may see, with their own answer);
       a tap opens Campaign Details. The Apartment Partner may open it and gets a "Requests" menu item.
-   4. Campaign Details (page promote/requests/{id}): the campaign, the conversation, and "Your reply" (Accept / Negotiate / Reject as
-      chips, a message, one Send button). The reply fields show only when the API says "Can reply" (an apartment partner, post open).
-      Accept / Negotiate / Reject as three separate buttons, and the brand's comment box, need a new control: not done here. */
+   4. Campaign Details (page promote/requests/{id}): the campaign, the conversation, and "Your reply" (
+      three buttons Accept / Negotiate / Reject, an apartment drop-down, a message). What shows depends on the "Access" the API
+      returns: an apartment partner replies, the post's brand comments, anyone else only reads. Needs the web change that draws a
+      choice with CssClass "higgs-actions" as buttons (dowhatta.web PR of this thread); an older web shows it as a plain list. */
 SET XACT_ABORT ON;
 SET NOCOUNT ON;
 SET QUOTED_IDENTIFIER ON;
@@ -87,7 +88,7 @@ UPDATE dbo.PageField SET OptionsJson = @StatusOptions, ModifiedAt = @Now WHERE P
 UPDATE dbo.PageField SET OptionsJson = @DecisionOptions, ModifiedAt = @Now WHERE PageSectionId = @RequestsSection AND EntityFieldName = 'MyDecision' AND IsDeleted = 0 AND ISNULL(OptionsJson, N'') <> @DecisionOptions;
 
 /* ---------- 4. Campaign Details ---------- */
-DECLARE @DetailSave nvarchar(max) = N'{"mode":"internal","url":"/api/product/promotionpost/{{Route.id}}/reply","method":"POST","httpMethod":"POST","payloadSource":"page","payloadMap":{"decision":"Decision","message":"Message"},"successMessage":"Reply sent"}';
+DECLARE @DetailSave nvarchar(max) = N'{"mode":"internal","url":"/api/product/promotionpost/{{Route.id}}/reply","method":"POST","httpMethod":"POST","payloadSource":"page","payloadMap":{"decision":"Decision","message":"Message","apartmentId":"ApartmentId"},"successMessage":"Reply sent"}';
 DECLARE @DetailFlow nvarchar(max) = N'{"events":{"OnSave":[{"action":"validatePage"},{"action":"save"},{"action":"evaluateRouting"}]},"routeRules":[{"route":"promote/requests","replace":true}]}';
 IF NOT EXISTS (SELECT 1 FROM dbo.FeaturePage WHERE ProductFeatureId = @FeatureId AND Slug = 'promote/requests/{id}' AND IsDeleted = 0)
   INSERT dbo.FeaturePage (ProductFeatureId, Slug, PageTitle, Description, EntityName, DisplayOrder, IsVisible, IsPublic, ShowInMenu,
@@ -134,14 +135,31 @@ FROM (VALUES
   (@RepliesSection,  'Message',     2, 'Message',         NULL, 4)) s(Sec, FieldName, FieldType, Prop, Options, Ord)
 WHERE NOT EXISTS (SELECT 1 FROM dbo.PageField x WHERE x.PageSectionId = s.Sec AND x.EntityFieldName = s.Prop AND x.IsDeleted = 0);
 
-/* The reply form: shown only when the API says this caller can reply. FieldType 22 = RadioButton (chips), 3 = TextArea. */
-DECLARE @Cond nvarchar(max) = N'{{Fields.Access}} == ''Can reply''';
-IF NOT EXISTS (SELECT 1 FROM dbo.PageField WHERE PageSectionId = @ReplySection AND EntityFieldName = 'Decision' AND IsDeleted = 0)
-  INSERT dbo.PageField (PageSectionId, FieldName, FieldType, EntityFieldName, OptionsJson, CssClass, RenderConditionExpression, DisplayOrder, IsRequired, IsVisible, IsReadOnly, Row, Width, IsActive, IsDeleted, CreatedAt)
-  VALUES (@ReplySection, 'Your answer', 22, 'Decision', N'["Accept","Negotiate","Reject"]', N'higgs-chips', @Cond, 1, 1, 1, 0, 1, 12, 1, 0, @Now);
+/* The reply form. Access (from the API) decides what shows:
+   "Can reply"   (apartment partner, post open): the apartment (a drop-down of their own), a message, and Accept / Negotiate / Reject
+                 as three buttons (CssClass "higgs-actions": each option is a button that picks it and saves).
+   "Can comment" (the brand that owns the post, an apartment has replied): the apartment that replied, a message and the Save button;
+                 no decision is sent, which the API reads as a comment.
+   "View only"   (Admin, others): nothing, so there is no button either.
+   FieldType 20 = DropDown (choices from the lookup), 22 = RadioButton, 3 = TextArea. */
+DECLARE @CondAny nvarchar(max) = N'{{Fields.Access}} != ''View only''';
+DECLARE @CondReply nvarchar(max) = N'{{Fields.Access}} == ''Can reply''';
+DECLARE @Actions nvarchar(max) = N'["Accept","Negotiate","Reject"]';
+IF NOT EXISTS (SELECT 1 FROM dbo.PageField WHERE PageSectionId = @ReplySection AND EntityFieldName = 'ApartmentId' AND IsDeleted = 0)
+  INSERT dbo.PageField (PageSectionId, FieldName, FieldType, EntityFieldName, OptionsJson, RenderConditionExpression, DisplayOrder, IsRequired, IsVisible, IsReadOnly, Row, Width, IsActive, IsDeleted, CreatedAt)
+  VALUES (@ReplySection, 'Apartment', 20, 'ApartmentId', N'{"lookup":"promotion-apartments"}', @CondAny, 1, 0, 1, 0, 1, 12, 1, 0, @Now);
 IF NOT EXISTS (SELECT 1 FROM dbo.PageField WHERE PageSectionId = @ReplySection AND EntityFieldName = 'Message' AND IsDeleted = 0)
   INSERT dbo.PageField (PageSectionId, FieldName, FieldType, EntityFieldName, Placeholder, RenderConditionExpression, ValidationRulesJson, DisplayOrder, IsRequired, IsVisible, IsReadOnly, Row, Width, IsActive, IsDeleted, CreatedAt)
-  VALUES (@ReplySection, 'Message', 3, 'Message', N'Say what you would like to change (needed for Negotiate)', @Cond, N'{"maxLength":1000}', 2, 0, 1, 0, 2, 12, 1, 0, @Now);
+  VALUES (@ReplySection, 'Message', 3, 'Message', N'Say what you would like to change (needed for Negotiate)', @CondAny, N'{"maxLength":1000}', 2, 0, 1, 0, 2, 12, 1, 0, @Now);
+IF NOT EXISTS (SELECT 1 FROM dbo.PageField WHERE PageSectionId = @ReplySection AND EntityFieldName = 'Decision' AND IsDeleted = 0)
+  INSERT dbo.PageField (PageSectionId, FieldName, FieldType, EntityFieldName, OptionsJson, CssClass, RenderConditionExpression, DisplayOrder, IsRequired, IsVisible, IsReadOnly, Row, Width, IsActive, IsDeleted, CreatedAt)
+  VALUES (@ReplySection, 'Your answer', 22, 'Decision', @Actions, N'higgs-actions', @CondReply, 3, 1, 1, 0, 3, 12, 1, 0, @Now);
+/* Runs after an earlier version of this script (chips): bring the fields to the current design. */
+UPDATE dbo.PageField SET OptionsJson = @Actions, CssClass = N'higgs-actions', RenderConditionExpression = @CondReply, DisplayOrder = 3, Row = 3, ModifiedAt = @Now
+WHERE PageSectionId = @ReplySection AND EntityFieldName = 'Decision' AND IsDeleted = 0
+  AND (ISNULL(CssClass, N'') <> N'higgs-actions' OR ISNULL(RenderConditionExpression, N'') <> @CondReply OR ISNULL(OptionsJson, N'') <> @Actions);
+UPDATE dbo.PageField SET RenderConditionExpression = @CondAny, ModifiedAt = @Now
+WHERE PageSectionId = @ReplySection AND EntityFieldName = 'Message' AND IsDeleted = 0 AND ISNULL(RenderConditionExpression, N'') <> @CondAny;
 
 /* ---------- Access ---------- */
 /* Apartment Partner: the two request pages only (edit on the detail page, which is where the reply is sent), unless it already holds the feature. */

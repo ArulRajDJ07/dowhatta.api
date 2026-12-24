@@ -80,7 +80,8 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.PromotionPosts
             var message = request.Message?.Trim();
             if (message is { Length: > MaxMessage }) return Outcome<CampaignDetails>.Fail(400, $"Keep the message to {MaxMessage} characters.", nameof(request.Message));
 
-            var decision = Normalize(request.Decision);
+            // The brand's comment box sends no decision: from the brand that owns the post, no decision means a comment.
+            var decision = string.IsNullOrWhiteSpace(request.Decision) && OwnsPost(caller, ctx, post) ? PromotionDecisions.Comment : Normalize(request.Decision);
             if (decision is null)
                 return Outcome<CampaignDetails>.Fail(400, "Reply with Accept, Negotiate or Reject.", nameof(request.Decision));
 
@@ -158,12 +159,13 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.PromotionPosts
             var items = shown.OrderBy(r => r.Id)
                 .Select(r => new PromotionReplyItem(r.Id, r.ApartmentId, ctx.Apartments.FirstOrDefault(a => a.Id == r.ApartmentId)?.ApartmentName,
                     r.AuthorRole, r.Decision, r.Message, r.CreatedAt)).ToList();
+            var canComment = isOpen && OwnsPost(caller, ctx, p) && all.Any(r => r.AuthorRole == PromotionReplyAuthors.Apartment);
             var canReply = isOpen && caller.Is(KonnetCaller.ApartmentPartner) && ctx.Apartments.Any(a => caller.IsMine(a.ContactNumber));
             return new CampaignDetails(p.Id, p.Title, p.Description, p.BrandId, brand?.BrandName, brand?.Industry, p.TargetLocation, p.VenueTypes,
                 Budget(p), p.OfferToApartment, p.StartDate, p.EndDate, p.Status, CurrentDecision(mine),
-                Access: canReply ? "Can reply" : "View only",
+                Access: canReply ? "Can reply" : canComment ? "Can comment" : "View only",
                 CanReply: canReply,
-                CanComment: isOpen && OwnsPost(caller, ctx, p) && all.Any(r => r.AuthorRole == PromotionReplyAuthors.Apartment),
+                CanComment: canComment,
                 items);
         }
 

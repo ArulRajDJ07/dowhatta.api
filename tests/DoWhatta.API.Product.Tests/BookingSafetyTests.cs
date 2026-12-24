@@ -64,14 +64,14 @@ namespace DoWhatta.API.Product.Tests
 
         private static readonly DateTime Soon = DateTime.UtcNow.Date.AddDays(3);
 
-        private static (BookingController c, List<Booking> bookings) Make(string mobile, string role, List<Booking>? shared = null, bool clash = false)
+        private static (BookingController c, List<Booking> bookings) Make(string mobile, string role, List<Booking>? shared = null, bool clash = false, string? brandStatus = null)
         {
             var bookings = shared ?? new List<Booking>();
             string[] roles = [role];
             var apts = new List<Apartments> { new() { Id = 5, ApartmentName = "Sky", Address = "x", ContactNumber = "9990000002", BookingCharges = 2500 } };
             var brands = new List<Brand>
             {
-                new() { Id = 1, BrandName = "Mine", Phone = "9990000001" },
+                new() { Id = 1, BrandName = "Mine", Phone = "9990000001", Status = brandStatus },
                 new() { Id = 2, BrandName = "Other", Phone = "9990000009" },
             };
             var events = new List<Event> { new() { Id = 7, EventName = "Fair", Category = "x" } };
@@ -86,6 +86,28 @@ namespace DoWhatta.API.Product.Tests
         {
             BrandId = 2, ApartmentId = apartment, EventId = 7, BookingDate = date ?? Soon, TimeSlot = slot, Amount = 0, Status = "Confirmed",
         };
+
+        [Theory]
+        [InlineData("Pending")]
+        [InlineData("Rejected")]
+        public async Task A_brand_that_is_not_approved_cannot_book(string status)
+        {
+            var (c, bookings) = Make("9990000001", "BrandPartner", brandStatus: status);
+            var result = await c.Create(Req(), default);
+            Assert.Equal(403, Assert.IsType<ObjectResult>(result.Result).StatusCode);
+            Assert.Empty(bookings);
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("Approved")]
+        [InlineData("Active")]
+        public async Task Brands_with_no_status_or_another_status_still_book(string? status)
+        {
+            var (c, bookings) = Make("9990000001", "BrandPartner", brandStatus: status);
+            Assert.NotNull((await c.Create(Req(), default)).Value);
+            Assert.Single(bookings);
+        }
 
         [Fact]
         public async Task Brand_partner_books_as_self_with_server_amount_and_pending_status()

@@ -53,6 +53,8 @@ namespace DoWhatta.API.Product.Controllers.Konnet
             {
                 var brand = (await brands.FindAllAsync(ct)).Where(b => caller.IsMine(b.Phone)).OrderBy(b => b.Id).FirstOrDefault();
                 if (brand is null) return Problem("There is no brand partner profile for your number, so you cannot post a promotion.", statusCode: StatusCodes.Status403Forbidden, title: "Forbidden");
+                if (DoWhatta.API.Product.Apps.Konnet.Features.Brands.BrandApproval.Blocked(brand))
+                    return Problem(DoWhatta.API.Product.Apps.Konnet.Features.Brands.BrandApproval.Message(brand), statusCode: StatusCodes.Status403Forbidden, title: "Forbidden");
                 request.BrandId = brand.Id;
             }
             return await mediator.Send(new AddPromotionPostCommand(request), ct);
