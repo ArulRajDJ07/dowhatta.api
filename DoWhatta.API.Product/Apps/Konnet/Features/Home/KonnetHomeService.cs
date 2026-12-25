@@ -26,7 +26,7 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
 
     public sealed record HomeBooking(int Id, DateTime BookingDate, string TimeSlot, string Status, decimal Amount,
         int ApartmentId, string? ApartmentName, int BrandId, string? BrandName, int EventId, string? EventName,
-        bool CanCancel = false);
+        bool CanCancel = false, decimal CancelCharge = 0, string? CancelNote = null);
 
     public sealed record ApartmentPartnerSummary(int Apartments, int Listed, int UpcomingBookings, int PendingBookings, decimal UpcomingAmount);
 
@@ -232,12 +232,20 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
             var brandNames = allBrands.ToDictionary(b => b.Id, b => b.BrandName);
             var eventNames = (await events.FindAllAsync(ct)).ToDictionary(e => e.Id, e => e.EventName);
             var today = DoWhatta.API.Product.Apps.Konnet.Features.Bookings.BookingClock.Today(config?[DoWhatta.API.Product.Apps.Konnet.Features.Bookings.BookingClock.Setting]);
+            var policy = DoWhatta.API.Product.Apps.Konnet.Features.Bookings.CancellationPolicy.From(config);
+            var zone = config?[DoWhatta.API.Product.Apps.Konnet.Features.Bookings.BookingClock.Setting];
             return list.OrderByDescending(b => b.BookingDate).ThenByDescending(b => b.Id)
-                .Select(b => new HomeBooking(b.Id, b.BookingDate, b.TimeSlot, b.Status, b.Amount,
-                    b.ApartmentId, apartmentNames.GetValueOrDefault(b.ApartmentId),
-                    b.BrandId, brandNames.GetValueOrDefault(b.BrandId),
-                    b.EventId, eventNames.GetValueOrDefault(b.EventId),
-                    CanCancel: myBrandIds.Contains(b.BrandId) && !string.Equals(b.Status, "Cancelled", StringComparison.OrdinalIgnoreCase) && b.BookingDate.Date >= today))
+                .Select(b =>
+                {
+                    var canCancel = myBrandIds.Contains(b.BrandId) && !string.Equals(b.Status, "Cancelled", StringComparison.OrdinalIgnoreCase) && b.BookingDate.Date >= today;
+                    var charge = canCancel ? DoWhatta.API.Product.Apps.Konnet.Features.Bookings.CancellationPolicy.Charge(b.Amount, b.BookingDate, b.TimeSlot, policy, zone) : 0m;
+                    return new HomeBooking(b.Id, b.BookingDate, b.TimeSlot, b.Status, b.Amount,
+                        b.ApartmentId, apartmentNames.GetValueOrDefault(b.ApartmentId),
+                        b.BrandId, brandNames.GetValueOrDefault(b.BrandId),
+                        b.EventId, eventNames.GetValueOrDefault(b.EventId),
+                        CanCancel: canCancel, CancelCharge: charge,
+                        CancelNote: DoWhatta.API.Product.Apps.Konnet.Features.Bookings.CancellationPolicy.Note(charge, b.Amount, policy));
+                })
                 .ToList();
         }
 
