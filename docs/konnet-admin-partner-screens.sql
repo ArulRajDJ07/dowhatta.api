@@ -58,13 +58,16 @@ BEGIN
     DECLARE @After int = ISNULL((SELECT MAX(DisplayOrder) FROM dbo.PageSection WHERE FeaturePageId = @Dashboard AND IsDeleted = 0 AND PageTitle = 'Field partner activity'), 1);
     INSERT dbo.PageSection (FeaturePageId, PageTitle, EntityName, Description, DisplayOrder, IsVisible, LayoutTemplate, SaveConfigJson, WorkflowJson, IsPublic, IsActive, CreatedAt, ModifiedAt, ModifiedBy, IsDeleted)
     VALUES (@Dashboard, 'Partner progress', 'FieldPartner', NULL, @After, 1, 8, NULL,
-            '{"events":{"OnLoad":[{"action":"callApi","url":"/api/product/konnet/home/admin","httpMethod":"GET","resultPath":"partnerActivity","bindAs":"list"}],"OnRowClick":[{"action":"navigate","route":"field-partners/{{Row.partnerId}}"}]},"list":{"refresh":false,"emptyText":"No partner has tasks today","lines":[{"fields":["CurrentTask.Title"],"icon":"clipboard-list"}],"viewAll":{"label":"View all","route":"field-partners"}},"section":{"cssClass":"konnet-admin konnet-panel"}}',
+            '{"events":{"OnLoad":[{"action":"callApi","url":"/api/product/konnet/home/admin","httpMethod":"GET","resultPath":"partnerActivity","bindAs":"list"}],"OnRowClick":[{"action":"navigate","route":"field-partners/{{Row.partnerId}}"}]},"list":{"refresh":false,"search":false,"emptyText":"No partner has tasks today","lines":[{"fields":["CurrentTask.Title"],"icon":"clipboard-list"}],"viewAll":{"label":"View all","route":"field-partners"}},"section":{"cssClass":"konnet-admin konnet-panel"}}',
             0, 1, @Now, @Now, NULL, 0);
     SET @Progress = SCOPE_IDENTITY();
     INSERT @Field VALUES ('progress', 'Photo', 34, 'PhotoFileId', 0), ('progress', 'Name', 1, 'FullName', 1), ('progress', 'City', 1, 'City', 2),
                          ('progress', 'On task', 1, 'CurrentTask.Title', 3), ('progress', 'Done today', 47, 'Percent', 4);
     PRINT '2. Partner progress added to Home';
 END
+-- A Partner progress section made by an earlier run gets no search box either (one card per partner fits without one).
+UPDATE dbo.PageSection SET WorkflowJson = JSON_MODIFY(WorkflowJson, '$.list.search', CAST(0 AS bit)), ModifiedAt = @Now
+WHERE FeaturePageId = @Dashboard AND PageTitle = 'Partner progress' AND IsDeleted = 0 AND JSON_VALUE(WorkflowJson, '$.list.search') IS NULL;
 
 /* 3. Field Partners: the list reads the partner cards. */
 UPDATE dbo.PageSection
