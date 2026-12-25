@@ -36,6 +36,21 @@ using Microsoft.AspNetCore.Authorization;
         public async Task<List<ApartmentsResponse>> GetListed(CancellationToken ct) =>
             mapper.Map<List<ApartmentsResponse>>(await home.ListedApartments(ct));
 
+        /// <summary>
+        /// One apartment, for the View and edit screen: the owner's (added by them as a field partner, or with their number
+        /// as contact number) or any, for Admin. Ticked lists come back as the comma-separated text they are saved as.
+        /// </summary>
+        [HttpGet("{id:int}")]
+        public async Task<ActionResult<ApartmentsResponse>> GetById(int id, CancellationToken ct)
+        {
+            var current = (await apartments.FindAllAsync(a => a.Id == id, ct)).FirstOrDefault();
+            if (current is null) return NotFound();
+            var caller = KonnetCaller.From(User);
+            if (!caller.IsAdmin && !await IsMine(caller, id, ct))
+                return Problem("Only the apartment's owner can open it.", statusCode: StatusCodes.Status403Forbidden, title: "Forbidden");
+            return mapper.Map<ApartmentsResponse>(current);
+        }
+
         /// <summary>Adds an apartment. When a field partner adds it, it is recorded as theirs (FieldPartnerID), so it shows on their home.</summary>
         [HttpPost]
         public async Task<ActionResult<ApartmentsResponse>> Create([FromBody] AddApartmentsRequest request, CancellationToken ct)

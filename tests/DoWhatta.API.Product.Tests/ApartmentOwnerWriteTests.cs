@@ -68,13 +68,13 @@ namespace DoWhatta.API.Product.Tests
 
         private static (global::ApartmentsController c, Bus bus) Make(string role, params int[] mine)
         {
-            var rows = new List<Apartments> { new() { Id = 7, ApartmentName = "A", ContactNumber = "9990000001" } };
+            var rows = new List<Apartments> { new() { Id = 7, ApartmentName = "A", ContactNumber = "9990000001", SupportedEventTypes = "Weekend Event,Festival Event", AllowedPromotions = "Banners", AvailableAmenities = "Gym,Lift", Photos = "[]", TotalHouseholds = 120, Latitude = 12.5m, Longitude = 77.5m } };
             var home = DispatchProxy.Create<IKonnetHomeService, HomeProxy>();
             ((HomeProxy)(object)home).Mine = mine;
             var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Files:Root"] = Path.GetTempPath() }).Build();
             var photos = new ApartmentPhotos(new FileStore(config, null!, new Ctx()), new Repo(rows), home);
             var bus = new Bus();
-            var c = new global::ApartmentsController(bus, home, new Repo(rows), new MapperConfiguration(_ => { }, Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance).CreateMapper(), photos);
+            var c = new global::ApartmentsController(bus, home, new Repo(rows), new MapperConfiguration(cfg => cfg.CreateMap<Apartments, ApartmentsResponse>(), Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance).CreateMapper(), photos);
             c.ControllerContext = new ControllerContext
             {
                 HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Role, role), new Claim(ClaimTypes.MobilePhone, "9990000002")], "test")) }
@@ -121,6 +121,34 @@ namespace DoWhatta.API.Product.Tests
             var (c, _) = Make("Admin");
             Assert.IsType<NotFoundResult>((await c.Update(99, new AddApartmentsRequest(), default)).Result);
             Assert.IsType<NotFoundResult>((await c.Delete(99, default)).Result);
+        }
+
+        [Fact]
+        public async Task The_owner_opens_it_with_ticked_lists_as_saved()
+        {
+            var (c, _) = Make("ApartmentPartner", 7);
+            var ok = Assert.IsType<ApartmentsResponse>((await c.GetById(7, default)).Value);
+            Assert.Equal("Weekend Event,Festival Event", ok.SupportedEventTypes);
+            Assert.Equal("Banners", ok.AllowedPromotions);
+            Assert.Equal("Gym,Lift", ok.AvailableAmenities);
+            Assert.Equal(120, ok.TotalHouseholds);
+            Assert.Equal(12.5m, ok.Latitude);
+        }
+
+        [Fact]
+        public async Task Another_users_apartment_cannot_be_opened_but_Admin_may()
+        {
+            var (other, _) = Make("FieldPartner", 8);
+            Assert.Equal(403, Assert.IsType<ObjectResult>((await other.GetById(7, default)).Result).StatusCode);
+            var (admin, _) = Make("Admin");
+            Assert.Equal("A", (await admin.GetById(7, default)).Value!.ApartmentName);
+        }
+
+        [Fact]
+        public async Task Opening_a_missing_apartment_is_404()
+        {
+            var (c, _) = Make("Admin");
+            Assert.IsType<NotFoundResult>((await c.GetById(99, default)).Result);
         }
     }
 }
