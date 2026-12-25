@@ -14,7 +14,13 @@
       GET /api/product/profile/me and saved with PUT /api/product/profile/me/photo (API PR 61). The header picture
       follows it.
    3. "My profile" in both Admin menus (mobile and portal), after the other entries, so on a phone it is in the
-      More menu that the header's picture also opens. */
+      More menu that the header's picture also opens.
+   4. A partner card with no name saved shows "Name not added yet" in place of a dash (Admin partner list, Partner
+      progress on Home, the Field Partner page). Needs web branch claude/runtime-labels-actions-untitled.
+   5. The task page (tasks/{id}) gets a Progress card with Start, Check in and Mark done, each shown only when it is the
+      next step. The Field Partner's access to that page becomes editable so the buttons show (the API still lets a
+      partner change only their own tasks).
+   The Share my location page needs no change here: the same web branch shows its explanation text. */
 SET XACT_ABORT ON;
 SET NOCOUNT ON;
 SET QUOTED_IDENTIFIER ON;
@@ -100,6 +106,52 @@ WHERE h.ProductId = @ProductId AND h.Route = 'admin/dashboard' AND h.IsDeleted =
   AND NOT EXISTS (SELECT 1 FROM dbo.ProductNavigation x WHERE x.ParentId = h.ParentId AND x.Route = 'admin/profile' AND x.IsDeleted = 0);
 PRINT CONCAT('3. menu entries added: ', @@ROWCOUNT);
 
+/* ---------- 4. A partner with no name saved says so on their card ---------- */
+-- list.untitledText (web branch claude/runtime-labels-actions-untitled) on the Admin's partner list, Partner progress on
+-- Home and the Field Partner page's profile card. A missing "list" object is created; other keys are left as they are.
+UPDATE s SET s.WorkflowJson = CASE WHEN JSON_QUERY(s.WorkflowJson, '$.list') IS NOT NULL
+                                   THEN JSON_MODIFY(s.WorkflowJson, '$.list.untitledText', N'Name not added yet')
+                                   ELSE JSON_MODIFY(s.WorkflowJson, '$.list', JSON_QUERY(N'{"untitledText":"Name not added yet"}')) END,
+             s.ModifiedAt = @Now
+FROM dbo.PageSection s JOIN dbo.FeaturePage p ON p.Id = s.FeaturePageId JOIN dbo.ProductFeature f ON f.Id = p.ProductFeatureId
+WHERE f.ProductId = @ProductId AND s.IsDeleted = 0 AND p.IsDeleted = 0 AND ISJSON(s.WorkflowJson) = 1
+  AND JSON_VALUE(s.WorkflowJson, '$.list.untitledText') IS NULL
+  AND (   (p.Slug = 'field-partners' AND s.WorkflowJson LIKE N'%"/api/product/konnet/partners"%')
+       OR (p.Slug = 'admin/dashboard' AND s.PageTitle = 'Partner progress')
+       OR (p.Id = @Detail AND s.DisplayOrder = 0 AND s.WorkflowJson LIKE N'%"resultPath":"profile"%'));
+PRINT CONCAT('4. sections that show "Name not added yet": ', @@ROWCOUNT);
+
+/* ---------- 5. Start, Check in and Mark done on the task page (tasks/{id}) ---------- */
+-- A card under the task details with the task and its status, and the buttons the partner needs next (the same PATCH
+-- the Home's Start uses; the API lets a field partner change only their own tasks). hideWhen with a list of values
+-- needs the web branch above; an older web reads only one value and shows Start on a finished task.
+DECLARE @TaskPage int = (SELECT p.Id FROM dbo.FeaturePage p JOIN dbo.ProductFeature f ON f.Id = p.ProductFeatureId
+                         WHERE f.ProductId = @ProductId AND p.Slug = 'tasks/{id}' AND p.IsDeleted = 0 AND f.IsDeleted = 0);
+IF @TaskPage IS NULL THROW 50006, 'Page tasks/{id} not found', 1;
+IF NOT EXISTS (SELECT 1 FROM dbo.PageSection WHERE FeaturePageId = @TaskPage AND PageTitle = 'Progress' AND IsDeleted = 0)
+BEGIN
+    INSERT dbo.PageSection (FeaturePageId, PageTitle, EntityName, Description, DisplayOrder, IsVisible, LayoutTemplate, WorkflowJson,
+                            IsPublic, IsActive, CreatedAt, ModifiedAt, IsDeleted)
+    VALUES (@TaskPage, 'Progress', 'PartnerTask', NULL,
+            1 + ISNULL((SELECT MAX(DisplayOrder) FROM dbo.PageSection WHERE FeaturePageId = @TaskPage AND IsDeleted = 0), 0), 1, 8,
+            N'{"events":{"OnLoad":[{"action":"callApi","url":"/api/product/partnertask/{{Route.id}}","httpMethod":"GET","bindAs":"object"}]},"rowActions":['
+          + N'{"key":"start","label":"Start","httpMethod":"PATCH","url":"/api/product/partnertask/{{Row.id}}/status","body":{"status":"In Progress"},"hideWhen":{"status":["In Progress","Check-in","Completed"]}},'
+          + N'{"key":"checkin","label":"Check in","httpMethod":"PATCH","url":"/api/product/partnertask/{{Row.id}}/status","body":{"status":"Check-in"},"hideWhen":{"status":["Pending","Check-in","Completed"]}},'
+          + N'{"key":"done","label":"Mark done","httpMethod":"PATCH","url":"/api/product/partnertask/{{Row.id}}/status","body":{"status":"Completed"},"confirm":"Mark this task done?","style":"success","hideWhen":{"status":["Pending","Completed"]}}]}',
+            0, 1, @Now, @Now, 0);
+    DECLARE @ProgressSection int = SCOPE_IDENTITY();
+    -- Field type 2 is Label: the task's title, then its status (drawn as the card's badge).
+    INSERT dbo.PageField (PageSectionId, FieldName, FieldType, EntityFieldName, DisplayOrder, IsRequired, IsVisible, IsReadOnly, Row, Width, IsActive, IsDeleted, CreatedAt)
+    VALUES (@ProgressSection, N'Task', 2, 'Title', 1, 0, 1, 1, 1, 12, 1, 0, @Now),
+           (@ProgressSection, N'Status', 2, 'Status', 2, 0, 1, 1, 2, 12, 1, 0, @Now);
+    PRINT '5. Progress card with Start, Check in and Mark done added to the task page';
+END
+-- The buttons show only to a role that may edit the page: the Field Partner had view-only access to it.
+UPDATE a SET a.CanEdit = 1
+FROM dbo.ProductRoleAccess a JOIN dbo.ProductRole r ON r.Id = a.ProductRoleId
+WHERE a.FeaturePageId = @TaskPage AND r.ProductId = @ProductId AND r.RoleKey = 'FieldPartner' AND a.CanEdit = 0;
+PRINT CONCAT('5. Field Partner may use the task page buttons: ', @@ROWCOUNT);
+
 COMMIT;
 
 SELECT s.DisplayOrder, s.PageTitle, COUNT(fd.Id) AS Fields FROM dbo.PageSection s
@@ -118,6 +170,14 @@ BEGIN
     UPDATE dbo.PageSection SET IsDeleted = 1 WHERE FeaturePageId = @D AND PageTitle = 'Live location';
     UPDATE dbo.PageSection SET DisplayOrder = DisplayOrder - 1 WHERE FeaturePageId = @D AND IsDeleted = 0 AND DisplayOrder >= 2;
 END
+UPDATE s SET s.WorkflowJson = JSON_MODIFY(s.WorkflowJson, '$.list.untitledText', NULL)
+FROM dbo.PageSection s JOIN dbo.FeaturePage p ON p.Id = s.FeaturePageId JOIN dbo.ProductFeature f ON f.Id = p.ProductFeatureId
+WHERE f.ProductId = @P AND ISJSON(s.WorkflowJson) = 1 AND JSON_VALUE(s.WorkflowJson, '$.list.untitledText') = N'Name not added yet';
+DECLARE @T int = (SELECT p.Id FROM dbo.FeaturePage p JOIN dbo.ProductFeature f ON f.Id = p.ProductFeatureId WHERE f.ProductId = @P AND p.Slug = 'tasks/{id}' AND p.IsDeleted = 0);
+UPDATE dbo.PageField SET IsDeleted = 1 WHERE PageSectionId IN (SELECT Id FROM dbo.PageSection WHERE FeaturePageId = @T AND PageTitle = 'Progress');
+UPDATE dbo.PageSection SET IsDeleted = 1 WHERE FeaturePageId = @T AND PageTitle = 'Progress';
+UPDATE a SET a.CanEdit = 0 FROM dbo.ProductRoleAccess a JOIN dbo.ProductRole r ON r.Id = a.ProductRoleId
+WHERE a.FeaturePageId = @T AND r.ProductId = @P AND r.RoleKey = 'FieldPartner';
 UPDATE dbo.ProductNavigation SET IsDeleted = 1 WHERE ProductId = @P AND Route = 'admin/profile';
 DELETE dbo.ProductRoleAccess WHERE FeaturePageId = @A;
 UPDATE dbo.PageField SET IsDeleted = 1 WHERE PageSectionId IN (SELECT Id FROM dbo.PageSection WHERE FeaturePageId = @A);
