@@ -17,7 +17,8 @@
       partner's photo, today's summary ("3 of 5 tasks done · On: Survey") and a progress bar. Phone and vehicle are no
       longer on the card (they move to the partner's page). A tap opens the partner.
    4. A new page, Field Partner (field-partners/{id}): the partner's profile, today's progress, today's tasks and all
-      their tasks. A tap on a task opens it. */
+      their tasks. A tap on a task opens it.
+   5. The footer shows icons only (app.footerLabels in the product settings; needs API PR 63 and the web footer change). */
 SET QUOTED_IDENTIFIER ON;
 SET ANSI_NULLS ON;
 SET XACT_ABORT ON;
@@ -123,6 +124,16 @@ SELECT CASE n.Sec WHEN 'progress' THEN @Progress WHEN 'list' THEN @PartnerList E
 FROM @Field n CROSS JOIN dbo.PageField t WHERE t.Id = @NameField;
 PRINT CONCAT('fields added: ', @@ROWCOUNT);
 
+/* 5. Konnet's footer shows icons only (Product.WorkflowJson app.footerLabels, sent to the app as appSettings by API PR 63,
+      so Studio can switch the words back on). The other keys in the JSON are left as they are. */
+UPDATE dbo.Product
+SET WorkflowJson = CASE WHEN ISJSON(WorkflowJson) = 1 AND JSON_QUERY(WorkflowJson, '$.app') IS NOT NULL
+                        THEN JSON_MODIFY(WorkflowJson, '$.app.footerLabels', CAST(0 AS bit))
+                        ELSE JSON_MODIFY(CASE WHEN ISJSON(WorkflowJson) = 1 THEN WorkflowJson ELSE '{}' END, '$.app', JSON_QUERY('{"footerLabels":false}')) END,
+    ModifiedAt = @Now
+WHERE Id = @ProductId AND ISNULL(JSON_VALUE(WorkflowJson, '$.app.footerLabels'), '') <> 'false';
+PRINT CONCAT('5. footer icons only: ', @@ROWCOUNT);
+
 COMMIT;
 
 /* Undo (run by hand; restores what this script changed):
@@ -149,5 +160,7 @@ UPDATE s SET s.IsDeleted = 1 FROM dbo.PageSection s JOIN @Pg g ON g.Id = s.Featu
 -- 1. no trend on the Field Partners tile
 UPDATE pf SET pf.OptionsJson = NULL FROM dbo.PageField pf JOIN dbo.PageSection s ON s.Id = pf.PageSectionId JOIN @Pg g ON g.Id = s.FeaturePageId
 WHERE g.Slug = 'admin/dashboard' AND pf.EntityFieldName = 'FieldPartnersTile' AND pf.OptionsJson LIKE '%fieldPartnerTrend%';
+-- 5. footer words back to the product default
+UPDATE dbo.Product SET WorkflowJson = JSON_MODIFY(WorkflowJson, '$.app.footerLabels', NULL) WHERE Id = @P AND ISJSON(WorkflowJson) = 1;
 COMMIT;
 */
