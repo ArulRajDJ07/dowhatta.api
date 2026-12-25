@@ -119,7 +119,7 @@ namespace DoWhatta.API.Product.Controllers.Konnet
         /// <summary>
         /// A brand cancels its own booking, whether it is Pending or already accepted (Confirmed), until its date has passed (409 after); nothing else about the
         /// booking can change here. Admin may cancel any booking. Cancelling a cancelled booking is a no-op. A booking records
-        /// no payment today and the API cannot collect or refund money, so no late-cancellation charge is applied yet.
+        /// no payment today and the API cannot collect or refund money, so a late-cancellation charge (see <see cref="CancellationPolicy"/>) is only recorded on the booking, never collected.
         /// </summary>
         [HttpPost("{id:int}/cancel")]
         public async Task<ActionResult<BookingResponse>> Cancel(int id, CancellationToken ct)
@@ -139,6 +139,9 @@ namespace DoWhatta.API.Product.Controllers.Konnet
 
             if (!string.Equals(booking.Status, Cancelled, StringComparison.OrdinalIgnoreCase))
             {
+                // A brand that cancels late has the charge recorded on the booking; an Admin cancelling for it waives the charge.
+                booking.CancellationCharge = caller.IsAdmin ? 0m
+                    : CancellationPolicy.Charge(booking.Amount, booking.BookingDate, booking.TimeSlot, CancellationPolicy.From(config), config?[BookingClock.Setting]);
                 booking.Status = Cancelled;
                 booking = await bookings.UpdateAsync(booking, ct);
             }

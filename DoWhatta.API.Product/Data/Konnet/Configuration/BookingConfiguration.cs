@@ -29,6 +29,7 @@ namespace DoWhatta.API.Product.Data.Konnet.Configuration
             builder.Property(x => x.Amount).IsRequired().HasPrecision(18, 2);
             builder.Property(x => x.CampaignNotes).HasMaxLength(1000);
             builder.Property(x => x.Status).IsRequired().HasMaxLength(50);
+            builder.Property(x => x.CancellationCharge).IsRequired().HasPrecision(18, 2).HasDefaultValue(0m);
         }
     }
 }

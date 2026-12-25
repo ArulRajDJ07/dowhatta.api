@@ -64,7 +64,7 @@ namespace DoWhatta.API.Product.Tests
 
         private static readonly DateTime Soon = DateTime.UtcNow.Date.AddDays(3);
 
-        private static (BookingController c, List<Booking> bookings) Make(string mobile, string role, List<Booking>? shared = null, bool clash = false, string? brandStatus = null)
+        private static (BookingController c, List<Booking> bookings) Make(string mobile, string role, List<Booking>? shared = null, bool clash = false, string? brandStatus = null, Microsoft.Extensions.Configuration.IConfiguration? config = null)
         {
             var bookings = shared ?? new List<Booking>();
             string[] roles = [role];
@@ -76,7 +76,7 @@ namespace DoWhatta.API.Product.Tests
             };
             var events = new List<Event> { new() { Id = 7, EventName = "Fair", Category = "x" } };
             var mapper = new MapperConfiguration(c => c.AddProfile<BookingMapper>(), Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance).CreateMapper();
-            var c = new BookingController(new Bus(bookings, mapper, clash), new Home(apts), new BookingRepo(bookings), new AptRepo(apts), new BrandRepo(brands), new EventRepo(events), mapper);
+            var c = new BookingController(new Bus(bookings, mapper, clash), new Home(apts), new BookingRepo(bookings), new AptRepo(apts), new BrandRepo(brands), new EventRepo(events), mapper, config);
             var claims = roles.Select(r => new Claim(ClaimTypes.Role, r)).Append(new Claim(ClaimTypes.MobilePhone, mobile));
             c.ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity(claims, "t")) } };
             return (c, bookings);
@@ -256,6 +256,33 @@ namespace DoWhatta.API.Product.Tests
             Assert.Equal(new DateTime(2026, 12, 25), DoWhatta.API.Product.Apps.Konnet.Features.Bookings.BookingClock.Today("Asia/Kolkata", lateUtc));
             Assert.Equal(new DateTime(2026, 12, 24), DoWhatta.API.Product.Apps.Konnet.Features.Bookings.BookingClock.Today(null, lateUtc));
             Assert.Equal(new DateTime(2026, 12, 24), DoWhatta.API.Product.Apps.Konnet.Features.Bookings.BookingClock.Today("No/Such_Zone", lateUtc));
+        }
+
+        private static Microsoft.Extensions.Configuration.IConfiguration Cfg() => Microsoft.Extensions.Configuration.MemoryConfigurationBuilderExtensions.AddInMemoryCollection(new Microsoft.Extensions.Configuration.ConfigurationBuilder(), new Dictionary<string, string?>
+        {
+            ["Booking:TimeZone"] = "UTC", ["Booking:Cancellation:FreeUntilHoursBefore"] = "48", ["Booking:Cancellation:ChargePercent"] = "50",
+        }).Build();
+
+        [Fact]
+        public async Task A_late_cancel_by_the_brand_records_the_charge_and_an_early_one_records_none()
+        {
+            var late = Row(1, "Confirmed"); late.BookingDate = DateTime.UtcNow.Date.AddDays(1); late.TimeSlot = "23:59-23:59";
+            var early = Row(1, "Confirmed"); early.Id = 2; early.BookingDate = DateTime.UtcNow.Date.AddDays(10);
+            var rows = new List<Booking> { late, early };
+            var (c, _) = Make("9990000001", "BrandPartner", rows, config: Cfg());
+            Assert.Null((await c.Cancel(1, default)).Result);
+            Assert.Null((await c.Cancel(2, default)).Result);
+            Assert.Equal(1250m, late.CancellationCharge);
+            Assert.Equal(0m, early.CancellationCharge);
+        }
+
+        [Fact]
+        public async Task Admin_cancelling_for_a_brand_waives_the_charge()
+        {
+            var b = Row(1, "Confirmed"); b.BookingDate = DateTime.UtcNow.Date.AddDays(1); b.TimeSlot = "23:59-23:59";
+            var (admin, _) = Make("9990000003", "Admin", new List<Booking> { b }, config: Cfg());
+            await admin.Cancel(1, default);
+            Assert.Equal(0m, b.CancellationCharge);
         }
     }
 }
