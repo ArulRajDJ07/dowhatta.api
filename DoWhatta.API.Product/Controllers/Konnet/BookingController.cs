@@ -15,7 +15,7 @@ namespace DoWhatta.API.Product.Controllers.Konnet
     [Route("api/product/[controller]")]
     [ApiController]
     public class BookingController(IMediator mediator, IKonnetHomeService home, IBookingRepository bookings, IApartmentsRepository apartments,
-        IBrandRepository brands, IEventRepository events, IMapper mapper) : ControllerBase
+        IBrandRepository brands, IEventRepository events, IMapper mapper, IConfiguration? config = null) : ControllerBase
     {
         public const string Pending = "Pending";
         public const string Cancelled = "Cancelled";
@@ -114,6 +114,35 @@ namespace DoWhatta.API.Product.Controllers.Konnet
             booking.Status = status;
             try { return mapper.Map<BookingResponse>(await bookings.UpdateAsync(booking, ct)); }
             catch (DbUpdateException ex) when (IsSlotClash(ex)) { return SlotTakenProblem(); }
+        }
+
+        /// <summary>
+        /// A brand cancels its own booking, whether it is Pending or already accepted (Confirmed), until its date has passed (409 after); nothing else about the
+        /// booking can change here. Admin may cancel any booking. Cancelling a cancelled booking is a no-op. A booking records
+        /// no payment today and the API cannot collect or refund money, so no late-cancellation charge is applied yet.
+        /// </summary>
+        [HttpPost("{id:int}/cancel")]
+        public async Task<ActionResult<BookingResponse>> Cancel(int id, CancellationToken ct)
+        {
+            var booking = (await bookings.FindAllAsync(b => b.Id == id, ct)).FirstOrDefault();
+            if (booking is null) return NotFound();
+
+            var caller = KonnetCaller.From(User);
+            if (!caller.IsAdmin)
+            {
+                var brand = (await brands.FindAllAsync(b => b.Id == booking.BrandId, ct)).FirstOrDefault();
+                if (brand is null || !caller.IsMine(brand.Phone))
+                    return Forbid403("Only the brand that made this booking can cancel it.");
+                if (booking.BookingDate.Date < BookingClock.Today(config?[BookingClock.Setting]) && !string.Equals(booking.Status, Cancelled, StringComparison.OrdinalIgnoreCase))
+                    return Problem("This booking's date has passed, so it can no longer be cancelled here.", statusCode: StatusCodes.Status409Conflict, title: "Conflict");
+            }
+
+            if (!string.Equals(booking.Status, Cancelled, StringComparison.OrdinalIgnoreCase))
+            {
+                booking.Status = Cancelled;
+                booking = await bookings.UpdateAsync(booking, ct);
+            }
+            return mapper.Map<BookingResponse>(booking);
         }
 
         private ObjectResult SlotTakenProblem() =>

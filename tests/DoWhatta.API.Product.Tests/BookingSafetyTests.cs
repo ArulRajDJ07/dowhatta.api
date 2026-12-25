@@ -188,5 +188,74 @@ namespace DoWhatta.API.Product.Tests
             var (c, _) = Make("9990000001", "BrandPartner", clash: true);
             Assert.Equal(409, Assert.IsAssignableFrom<ObjectResult>((await c.Create(Req(), default)).Result).StatusCode);
         }
+
+        // ---- brand cancels its own booking ----------------------------------------------------------------
+
+        private static Booking Row(int brand, string status) => new() { Id = 1, BrandId = brand, ApartmentId = 5, EventId = 7, BookingDate = Soon, TimeSlot = "10:00-12:00", Amount = 2500, Status = status };
+
+        [Fact]
+        public async Task A_brand_cancels_its_own_pending_booking_and_nothing_else_changes()
+        {
+            var rows = new List<Booking> { Row(1, "Pending") };
+            var (c, _) = Make("9990000001", "BrandPartner", rows);
+            var r = await c.Cancel(1, default);
+            Assert.Null(r.Result);
+            Assert.Equal("Cancelled", rows[0].Status);
+            Assert.Equal(2500, rows[0].Amount);
+            Assert.Equal(1, rows[0].BrandId);
+        }
+
+        [Fact]
+        public async Task A_brand_may_cancel_an_accepted_booking_too_and_a_cancelled_one_stays_cancelled()
+        {
+            var rows = new List<Booking> { Row(1, "Confirmed") };
+            var (c, _) = Make("9990000001", "BrandPartner", rows);
+            Assert.Null((await c.Cancel(1, default)).Result);
+            Assert.Equal("Cancelled", rows[0].Status);
+            Assert.Null((await c.Cancel(1, default)).Result);
+            Assert.Equal("Cancelled", rows[0].Status);
+        }
+
+        [Fact]
+        public async Task Another_brand_and_the_apartment_partner_cannot_use_the_brand_cancel()
+        {
+            var rows = new List<Booking> { Row(2, "Pending") };
+            var (brand, _) = Make("9990000001", "BrandPartner", rows);       // brand 1 asks for brand 2's booking
+            Assert.Equal(403, Assert.IsAssignableFrom<ObjectResult>((await brand.Cancel(1, default)).Result).StatusCode);
+            var (apartment, _) = Make("9990000002", "ApartmentPartner", rows);
+            Assert.Equal(403, Assert.IsAssignableFrom<ObjectResult>((await apartment.Cancel(1, default)).Result).StatusCode);
+            Assert.Equal("Pending", rows[0].Status);
+        }
+
+        [Fact]
+        public async Task Admin_may_cancel_any_booking_and_a_missing_one_is_404()
+        {
+            var rows = new List<Booking> { Row(2, "Confirmed") };
+            var (admin, _) = Make("9990000003", "Admin", rows);
+            Assert.Null((await admin.Cancel(1, default)).Result);
+            Assert.Equal("Cancelled", rows[0].Status);
+            Assert.IsType<NotFoundResult>((await admin.Cancel(99, default)).Result);
+        }
+
+        [Fact]
+        public async Task A_booking_whose_date_has_passed_cannot_be_cancelled_by_the_brand_but_Admin_may()
+        {
+            var old = Row(1, "Confirmed"); old.BookingDate = DateTime.UtcNow.Date.AddDays(-2);
+            var rows = new List<Booking> { old };
+            var (brand, _) = Make("9990000001", "BrandPartner", rows);
+            Assert.Equal(409, Assert.IsAssignableFrom<ObjectResult>((await brand.Cancel(1, default)).Result).StatusCode);
+            Assert.Equal("Confirmed", rows[0].Status);
+            var (admin, _) = Make("9990000003", "Admin", rows);
+            Assert.Null((await admin.Cancel(1, default)).Result);
+        }
+
+        [Fact]
+        public void Today_follows_the_configured_zone_and_falls_back_to_utc()
+        {
+            var lateUtc = new DateTime(2026, 12, 24, 20, 0, 0, DateTimeKind.Utc);          // 01:30 on the 25th in India
+            Assert.Equal(new DateTime(2026, 12, 25), DoWhatta.API.Product.Apps.Konnet.Features.Bookings.BookingClock.Today("Asia/Kolkata", lateUtc));
+            Assert.Equal(new DateTime(2026, 12, 24), DoWhatta.API.Product.Apps.Konnet.Features.Bookings.BookingClock.Today(null, lateUtc));
+            Assert.Equal(new DateTime(2026, 12, 24), DoWhatta.API.Product.Apps.Konnet.Features.Bookings.BookingClock.Today("No/Such_Zone", lateUtc));
+        }
     }
 }
