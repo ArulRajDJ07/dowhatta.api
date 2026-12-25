@@ -94,14 +94,14 @@ BEGIN
     DECLARE @One nvarchar(200) = '/api/product/konnet/partners/{{Route.id}}';
     DECLARE @S TABLE (Sec nvarchar(20), Title nvarchar(100), DisplayOrder int, LayoutTemplate int, WorkflowJson nvarchar(max), Id int NULL);
     INSERT @S (Sec, Title, DisplayOrder, LayoutTemplate, WorkflowJson) VALUES
-      ('profile', NULL, 0, 8, CONCAT('{"events":{"OnLoad":[{"action":"callApi","url":"', @One, '","httpMethod":"GET","resultPath":"profile","bindAs":"object"}]}}')),
+      ('profile', '', 0, 8, CONCAT('{"events":{"OnLoad":[{"action":"callApi","url":"', @One, '","httpMethod":"GET","resultPath":"profile","bindAs":"object"}]}}')),
       ('today', 'Today', 1, NULL, CONCAT('{"events":{"OnLoad":[{"action":"callApi","url":"', @One, '","httpMethod":"GET","resultPath":"todayProgress","bindAs":"object"}]},"section":{"cssClass":"konnet-admin konnet-activity"}}')),
       ('todaytasks', 'Today''s tasks', 2, 8, CONCAT('{"events":{"OnLoad":[{"action":"callApi","url":"', @One, '","httpMethod":"GET","resultPath":"todayTasks","bindAs":"list"}],"OnRowClick":[{"action":"navigate","route":"tasks/{{Row.id}}"}]},"list":{"refresh":false,"emptyText":"No tasks today","lines":[{"fields":["Address"],"icon":"map-marker-alt"},{"fields":["StartTime"],"icon":"clock"}]},"section":{"cssClass":"konnet-admin konnet-panel"}}')),
       ('alltasks', 'All tasks', 3, 8, CONCAT('{"events":{"OnLoad":[{"action":"callApi","url":"', @One, '","httpMethod":"GET","resultPath":"tasks","bindAs":"list"}],"OnRowClick":[{"action":"navigate","route":"tasks/{{Row.id}}"}]},"list":{"emptyText":"No tasks yet","filters":[{"label":"Status","field":"status"}],"lines":[{"fields":["ScheduledDate","StartTime"],"icon":"calendar-alt"}]},"section":{"cssClass":"konnet-admin konnet-panel"}}'));
     DECLARE @Ids TABLE (Id int, Title nvarchar(100), DisplayOrder int);
     INSERT dbo.PageSection (FeaturePageId, PageTitle, EntityName, Description, DisplayOrder, IsVisible, LayoutTemplate, SaveConfigJson, WorkflowJson, IsPublic, IsActive, CreatedAt, ModifiedAt, ModifiedBy, IsDeleted)
     OUTPUT INSERTED.Id, INSERTED.PageTitle, INSERTED.DisplayOrder INTO @Ids
-    SELECT @Detail, Title, CASE Sec WHEN 'profile' THEN 'FieldPartner' WHEN 'today' THEN NULL ELSE 'PartnerTask' END, NULL, DisplayOrder, 1, LayoutTemplate, NULL, WorkflowJson, 0, 1, @Now, @Now, NULL, 0
+    SELECT @Detail, Title, CASE Sec WHEN 'alltasks' THEN 'PartnerTask' WHEN 'todaytasks' THEN 'PartnerTask' ELSE 'FieldPartner' END, NULL, DisplayOrder, 1, LayoutTemplate, NULL, WorkflowJson, 0, 1, @Now, @Now, NULL, 0
     FROM @S;
     UPDATE s SET s.Id = i.Id FROM @S s JOIN @Ids i ON i.DisplayOrder = s.DisplayOrder;
     INSERT @Field VALUES

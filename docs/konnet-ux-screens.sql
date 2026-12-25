@@ -23,7 +23,7 @@ WHERE f.ProductId = @ProductId AND p.IsDeleted = 0 AND f.IsDeleted = 0;
 BEGIN TRAN;
 
 /* 1. Clear a section title that repeats its page title (Konnet pages only). */
-UPDATE s SET s.PageTitle = NULL, s.ModifiedAt = @Now
+UPDATE s SET s.PageTitle = '', s.ModifiedAt = @Now
 FROM dbo.PageSection s JOIN dbo.FeaturePage p ON p.Id = s.FeaturePageId JOIN @Page k ON k.Id = p.Id
 WHERE s.IsDeleted = 0 AND s.PageTitle = p.PageTitle;
 PRINT CONCAT('1. doubled headings cleared: ', @@ROWCOUNT);
@@ -69,7 +69,7 @@ PRINT CONCAT('4. view-all link on Approve Partners: ', @@ROWCOUNT);
 
 /* 5. Field Partners: the list heading gives way to the page title, so Add Field Partner sits right under it, as on the slide;
       and the day's Field Partner Activity, the same figures as on Home, closes the page. */
-UPDATE s SET s.PageTitle = NULL, s.ModifiedAt = @Now
+UPDATE s SET s.PageTitle = '', s.ModifiedAt = @Now
 FROM dbo.PageSection s JOIN @Page k ON k.Id = s.FeaturePageId
 WHERE k.Slug = 'field-partners' AND s.IsDeleted = 0 AND s.PageTitle = 'Partner list';
 PRINT CONCAT('5a. partner list heading cleared: ', @@ROWCOUNT);
@@ -145,7 +145,7 @@ BEGIN TRAN;
 DECLARE @P int = (SELECT Id FROM dbo.Product WHERE Code = 'KONNET' AND IsDeleted = 0);
 -- 1. section titles back to their page titles
 UPDATE s SET s.PageTitle = p.PageTitle FROM dbo.PageSection s JOIN dbo.FeaturePage p ON p.Id = s.FeaturePageId JOIN dbo.ProductFeature f ON f.Id = p.ProductFeatureId
-WHERE f.ProductId = @P AND s.IsDeleted = 0 AND s.PageTitle IS NULL AND p.Slug IN ('admin/apartments', 'availability/bookings/{id}', 'tasks/{id}');
+WHERE f.ProductId = @P AND s.IsDeleted = 0 AND s.PageTitle = '' AND p.Slug IN ('admin/apartments', 'availability/bookings/{id}', 'tasks/{id}');
 -- 2. Live location back to the top, default empty message
 UPDATE s SET s.DisplayOrder = 0, s.WorkflowJson = JSON_MODIFY(s.WorkflowJson, '$.list.emptyText', NULL)
 FROM dbo.PageSection s JOIN dbo.FeaturePage p ON p.Id = s.FeaturePageId JOIN dbo.ProductFeature f ON f.Id = p.ProductFeatureId
@@ -160,7 +160,7 @@ WHERE f.ProductId = @P AND p.Slug = 'admin/dashboard' AND s.PageTitle = 'Approve
 -- 5. partner list heading back; remove the activity section copied to Field Partners (and its fields)
 UPDATE s SET s.PageTitle = 'Partner list'
 FROM dbo.PageSection s JOIN dbo.FeaturePage p ON p.Id = s.FeaturePageId JOIN dbo.ProductFeature f ON f.Id = p.ProductFeatureId
-WHERE f.ProductId = @P AND p.Slug = 'field-partners' AND s.PageTitle IS NULL AND s.IsDeleted = 0 AND s.WorkflowJson LIKE '%fieldpartner/list%';
+WHERE f.ProductId = @P AND p.Slug = 'field-partners' AND s.PageTitle = '' AND s.IsDeleted = 0 AND s.WorkflowJson LIKE '%fieldpartner/list%';
 UPDATE pf SET pf.IsDeleted = 1 FROM dbo.PageField pf JOIN dbo.PageSection s ON s.Id = pf.PageSectionId JOIN dbo.FeaturePage p ON p.Id = s.FeaturePageId
 JOIN dbo.ProductFeature f ON f.Id = p.ProductFeatureId WHERE f.ProductId = @P AND p.Slug = 'field-partners' AND s.PageTitle = 'Field partner activity' AND pf.IsDeleted = 0;
 UPDATE s SET s.IsDeleted = 1
