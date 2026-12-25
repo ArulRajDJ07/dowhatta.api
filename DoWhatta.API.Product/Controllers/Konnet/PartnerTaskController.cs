@@ -24,6 +24,9 @@ namespace DoWhatta.API.Product.Controllers.Konnet
         [HttpPost]
         public async Task<ActionResult<PartnerTaskResponse>> Create([FromBody] AddPartnerTaskRequest request, CancellationToken ct)
         {
+            // Only an Admin gives out tasks (the Add Task page is Admin's). A field partner moves their own task on with PATCH {id}/status.
+            if (!KonnetCaller.From(User).IsAdmin)
+                return Problem("Only an Admin can add a task.", statusCode: StatusCodes.Status403Forbidden, title: "Forbidden");
             if (await NotApproved(request.FieldPartnerId, ct) is { } refused) return refused;
             return await mediator.Send(new AddPartnerTaskCommand(request), ct);
         }
