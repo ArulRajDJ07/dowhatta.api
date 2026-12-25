@@ -51,6 +51,21 @@ using Microsoft.AspNetCore.Authorization;
         public async Task<List<ApartmentsResponse>> GetListed(CancellationToken ct) =>
             mapper.Map<List<ApartmentsResponse>>(await home.ListedApartments(ct));
 
+        /// <summary>
+        /// One apartment, for the View and edit screen: the owner's (added by them as a field partner, or with their number
+        /// as contact number) or any, for Admin. Ticked lists come back as the comma-separated text they are saved as.
+        /// </summary>
+        [HttpGet("{id:int}")]
+        public async Task<ActionResult<ApartmentsResponse>> GetById(int id, CancellationToken ct)
+        {
+            var current = (await apartments.FindAllAsync(a => a.Id == id, ct)).FirstOrDefault();
+            if (current is null) return NotFound();
+            var caller = KonnetCaller.From(User);
+            if (!caller.IsAdmin && !await IsMine(caller, id, ct))
+                return Problem("Only the apartment's owner can open it.", statusCode: StatusCodes.Status403Forbidden, title: "Forbidden");
+            return mapper.Map<ApartmentsResponse>(current);
+        }
+
         /// <summary>Adds an apartment. When a field partner adds it, it is recorded as theirs (FieldPartnerID), so it shows on their home.</summary>
         [HttpPost]
         public async Task<ActionResult<ApartmentsResponse>> Create([FromBody] AddApartmentsRequest request, CancellationToken ct)
@@ -96,6 +111,8 @@ using Microsoft.AspNetCore.Authorization;
                 // The field that decides whose apartment it is stays as it is (the request has no FieldPartnerID).
                 request.ContactNumber = current.ContactNumber;
             }
+            // The edit screen shows the contact number read-only and does not send it: keep what is stored.
+            if (string.IsNullOrWhiteSpace(request.ContactNumber)) request.ContactNumber = current.ContactNumber;
             if (await photos.Validate(User, request.Photos, current.Photos, ct) is { } photoError)
                 return ValidationProblem(new ValidationProblemDetails(new Dictionary<string, string[]> { ["Photos"] = [photoError] }) { Status = 400 });
             request.Id = id;
