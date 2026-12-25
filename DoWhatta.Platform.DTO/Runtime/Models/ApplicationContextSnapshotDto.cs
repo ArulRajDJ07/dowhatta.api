@@ -24,6 +24,14 @@ namespace DoWhatta.Platform.DTO.Runtime.Models
         [JsonPropertyName("entities")] public List<EntityDto> Entities { get; set; } = new();
 
         [JsonPropertyName("landingRoute")] public string? LandingRoute { get; set; }
+
+        /// <summary>
+        /// Product-wide settings for the shell, from the "app" object of Product.WorkflowJson, e.g. {"footerLabels": false}.
+        /// Keys are the product's own; a reader uses what it knows and ignores the rest. Absent (null) when the product sets none,
+        /// and on snapshots published before this existed.
+        /// </summary>
+        [JsonPropertyName("appSettings"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Dictionary<string, System.Text.Json.JsonElement>? AppSettings { get; set; }
     }
 
     public sealed class RoutingPolicyDto
