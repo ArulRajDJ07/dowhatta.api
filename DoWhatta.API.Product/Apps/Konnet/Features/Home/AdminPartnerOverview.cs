@@ -18,7 +18,7 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
     public sealed record PartnerDetail(DateTime Date, PartnerDetailProfile Profile, TaskProgress TodayProgress, TaskProgress OverallProgress,
         HomeTask? CurrentTask, List<HomeTask> TodayTasks, List<HomeTask> Tasks, PartnerNow? Location);
 
-    public interface IAdminPartnerOverview : IscopedService
+    public interface IAdminPartnerOverviewService : IscopedService
     {
         Task<List<PartnerListItem>> List(DateTime date, CancellationToken ct = default);
         /// <summary>Null when there is no such partner in the caller's organization.</summary>
@@ -30,7 +30,7 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
     /// the caller's organization. Live position goes through <see cref="ILiveLocationService"/>, so its consent and freshness rules apply.
     /// </summary>
     public sealed class AdminPartnerOverviewService(
-        IFieldPartnerRepository partners, IPartnerTaskRepository tasks, IKonnetHomeService home, ILiveLocationService live) : IAdminPartnerOverview
+        IFieldPartnerRepository partners, IPartnerTaskRepository tasks, IKonnetHomeService home, ILiveLocationService live) : IAdminPartnerOverviewService
     {
         public async Task<List<PartnerListItem>> List(DateTime date, CancellationToken ct = default)
         {

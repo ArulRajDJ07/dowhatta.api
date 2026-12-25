@@ -1,5 +1,5 @@
 /* Adds the AdminProfile table (Admin profile photo). Not applied by CI or the app; run by hand once approved. Undo: RevertAddAdminProfile.sql. Idempotent. */
-﻿BEGIN TRANSACTION;
+BEGIN TRANSACTION;
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
     WHERE [MigrationId] = N'20261225121546_AddAdminProfile'
