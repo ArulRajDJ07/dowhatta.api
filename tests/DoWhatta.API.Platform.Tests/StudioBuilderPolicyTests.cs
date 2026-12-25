@@ -29,9 +29,11 @@ namespace DoWhatta.API.Platform.Tests
         private static ClaimsPrincipal Person(params string[] roles) =>
             new(new ClaimsIdentity(roles.Select(r => new Claim(ClaimTypes.Role, r)).Append(new Claim(ClaimTypes.NameIdentifier, "7")), "Test"));
 
-        private static ServiceProvider Services(bool anyUser = false)
+        private static ServiceProvider Services(bool anyUser = false, params string[] builderUserIds)
         {
-            var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { [StudioBuilderPolicy.DisableSetting] = anyUser.ToString() }).Build();
+            var settings = new Dictionary<string, string?> { [StudioBuilderPolicy.DisableSetting] = anyUser.ToString() };
+            for (var i = 0; i < builderUserIds.Length; i++) settings[$"{StudioBuilderPolicy.BuilderUserIdsSetting}:{i}"] = builderUserIds[i];
+            var config = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
             var services = new ServiceCollection();
             services.AddSingleton<IConfiguration>(config);
             services.AddLogging();
@@ -62,6 +64,31 @@ namespace DoWhatta.API.Platform.Tests
             Assert.False(await Allowed(sp, Person("Admin"), data));                                     // a Konnet admin is not a builder
             Assert.False(await Allowed(sp, Person(), data));
             Assert.False(await Allowed(sp, new ClaimsPrincipal(new ClaimsIdentity()), data));          // not signed in
+        }
+
+        [Fact]
+        public async Task A_listed_user_id_counts_as_a_builder_even_when_the_login_is_a_Konnet_admin_and_nobody_else_does()
+        {
+            using var sp = Services(builderUserIds: ["1", " 42 "]);
+            var data = new[] { new AuthorizeAttribute { Policy = StudioBuilderPolicy.Name } };
+            ClaimsPrincipal Admin(string id) => new(new ClaimsIdentity([new Claim(ClaimTypes.Role, "Admin"), new Claim(ClaimTypes.NameIdentifier, id)], "Test"));
+            ClaimsPrincipal Partner(string id) => new(new ClaimsIdentity([new Claim(ClaimTypes.Role, "FieldPartner"), new Claim(ClaimTypes.NameIdentifier, id)], "Test"));
+
+            Assert.True(await Allowed(sp, Admin("1"), data));         // listed Admin
+            Assert.True(await Allowed(sp, Admin("42"), data));        // spaces around a listed id do not matter
+            Assert.False(await Allowed(sp, Admin("2"), data));        // an unlisted Admin
+            Assert.False(await Allowed(sp, Admin("11"), data));       // "1" must not match by prefix
+            Assert.False(await Allowed(sp, Partner("3"), data));      // a partner
+            Assert.True(await Allowed(sp, Partner("1"), data));       // a listed id is a builder whatever other role it holds: that is what listing means
+            Assert.False(await Allowed(sp, new ClaimsPrincipal(new ClaimsIdentity()), data));   // not signed in
+        }
+
+        [Fact]
+        public async Task With_nobody_listed_a_user_id_alone_gets_nobody_in()
+        {
+            using var sp = Services();
+            var data = new[] { new AuthorizeAttribute { Policy = StudioBuilderPolicy.Name } };
+            Assert.False(await Allowed(sp, Person("Admin"), data));   // Person() has user id 7
         }
 
         [Fact]

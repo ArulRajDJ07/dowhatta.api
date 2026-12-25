@@ -1,4 +1,9 @@
-/* Gives the StudioBuilder role to the people who build products in Studio. RUN THIS BEFORE THE NEW API CODE GOES LIVE:
+/* WHEN TO USE THIS SCRIPT: only for logins that are dedicated to building (they do not also use an app as, say, a Konnet Admin) AND
+   only where the Studio product (code DESIGNPROD) exists. A user has ONE role, so this REPLACES the current role.
+   For a login that must keep its app role (e.g. the Konnet Admin who also builds), or on an environment with no DESIGNPROD (dev),
+   do NOT use this script: list the user id in the API setting Studio:BuilderUserIds instead (no database change). Both ways can be mixed.
+
+   Gives the StudioBuilder role to the people who build products in Studio. RUN THIS BEFORE THE NEW API CODE GOES LIVE:
    once the code is live, Studio and the Studio API (publish, pins, metadata, users, drafts) answer 403 to anyone without the role.
    PlatformDB. Idempotent. One transaction. Undo: 02-studio-builder-role-revert.sql.
 
@@ -18,7 +23,7 @@ INSERT @builders VALUES (N'<<replace with a Studio login user name>>');   -- add
 
 IF EXISTS (SELECT 1 FROM @builders WHERE UserName LIKE N'<<%') THROW 50001, 'Fill in the builder user names first.', 1;
 DECLARE @StudioId int = (SELECT Id FROM dbo.Product WHERE Code = 'DESIGNPROD' AND IsDeleted = 0);
-IF @StudioId IS NULL THROW 50002, 'No live product with code DESIGNPROD (Studio).', 1;
+IF @StudioId IS NULL THROW 50002, 'No live product with code DESIGNPROD (Studio). Nothing changed. Use the API setting Studio:BuilderUserIds instead (see README).', 1;
 IF EXISTS (SELECT 1 FROM @builders b WHERE NOT EXISTS (SELECT 1 FROM dbo.UserDetail u WHERE u.UserName = b.UserName AND u.IsActive = 1))
     THROW 50003, 'A named user does not exist or is not active.', 1;
 
