@@ -141,6 +141,23 @@ namespace DoWhatta.API.Platform.Tests
         }
 
         [Fact]
+        public async Task A_draft_confirmation_works_once()
+        {
+            await using var host = await Host.Start();
+            await using var client = await host.Client("u1");
+            var values = new Dictionary<string, object?> { ["productId"] = 4, ["ask"] = "Add a site photo" };
+            var token = Text(await client.CallToolAsync("create_draft", values))["confirmationToken"]!.ToString();
+            var confirm = new Dictionary<string, object?>(values) { ["confirmationToken"] = token };
+
+            var results = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => client.CallToolAsync("create_draft", confirm).AsTask()));
+            Assert.Equal(1, results.Count(r => r.IsError != true));
+            Assert.Single(host.Hits);
+            var again = await client.CallToolAsync("create_draft", confirm);
+            Assert.True(again.IsError);
+            Assert.Contains("already used", Text(again)["message"]!.ToString());
+        }
+
+        [Fact]
         public async Task A_token_of_one_user_is_refused_for_another_and_ids_must_be_whole_numbers()
         {
             await using var host = await Host.Start();
@@ -148,7 +165,9 @@ namespace DoWhatta.API.Platform.Tests
             await using var b = await host.Client("u2");
             var values = new Dictionary<string, object?> { ["productId"] = 4, ["ask"] = "x" };
             var token = Text(await a.CallToolAsync("create_draft", values))["confirmationToken"]!.ToString();
-            Assert.True((await b.CallToolAsync("create_draft", new Dictionary<string, object?>(values) { ["confirmationToken"] = token })).IsError);
+            var other = await b.CallToolAsync("create_draft", new Dictionary<string, object?>(values) { ["confirmationToken"] = token });
+            Assert.True(other.IsError);
+            Assert.Contains("another sign-in", Text(other)["message"]!.ToString());
             Assert.True((await a.CallToolAsync("get_draft", new Dictionary<string, object?> { ["productId"] = "4/../x", ["draftId"] = 1 })).IsError);
             Assert.Empty(host.Hits);
         }

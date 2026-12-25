@@ -21,6 +21,8 @@ namespace DoWhatta.API.Product.Mcp
             services.AddHttpContextAccessor();
             services.AddDataProtection();
             services.AddHttpClient(McpToolService.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(60));
+            services.AddSingleton<IUsedConfirmations, InMemoryUsedConfirmations>();
+            services.AddSingleton<ConfirmationGate>();
             services.AddScoped<McpToolService>();
 
             services.AddMcpServer(o => o.ServerInfo = new Implementation { Name = "dowhatta-product", Version = "1.0.0" })

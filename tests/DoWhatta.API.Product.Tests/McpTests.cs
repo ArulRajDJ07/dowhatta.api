@@ -96,6 +96,7 @@ namespace DoWhatta.API.Product.Tests
             public WebApplication App = default!;
             public List<(string Method, string Path, string Auth, string Body)> Hits = new();
             public string Url = "";
+            public int FailWith;
 
             public static async Task<Host> Start(long productId, bool enabled = true)
             {
@@ -118,6 +119,7 @@ namespace DoWhatta.API.Product.Tests
                 {
                     using var r = new StreamReader(c.Request.Body);
                     host.Hits.Add((c.Request.Method, c.Request.Path.Value!, c.Request.Headers.Authorization.ToString(), await r.ReadToEndAsync()));
+                    if (host.FailWith > 0) return Results.StatusCode(host.FailWith);
                     return c.Request.Method == "GET" ? Results.Json(new[] { new { id = 7, title = "Visit" } }) : Results.Json(new { id = 42 }, statusCode: 201);
                 });
                 await app.StartAsync();
@@ -260,6 +262,77 @@ namespace DoWhatta.API.Product.Tests
             var res = await second.CallToolAsync("apartments_add_save", new Dictionary<string, object?>(values) { ["confirmationToken"] = token });
             Assert.True(res.IsError);
             Assert.Empty(host.Hits);
+        }
+
+        private static string Message(CallToolResult r) => Text(r)["message"]!.ToString();
+
+        [Fact]
+        public async Task A_confirmation_works_once_a_second_use_is_refused_and_nothing_is_sent_again()
+        {
+            await using var host = await Host.Start(1);
+            await using var client = await host.Client("FieldPartner:u1");
+            var values = new Dictionary<string, object?> { ["ApartmentName"] = "Lake View" };
+            var token = Text(await client.CallToolAsync("apartments_add_save", values))["confirmationToken"]!.ToString();
+            var confirm = new Dictionary<string, object?>(values) { ["confirmationToken"] = token };
+
+            Assert.False((await client.CallToolAsync("apartments_add_save", confirm)).IsError);
+            var again = await client.CallToolAsync("apartments_add_save", confirm);
+            Assert.True(again.IsError);
+            Assert.Contains("already used", Message(again));
+            Assert.Contains("preview again", Message(again), StringComparison.OrdinalIgnoreCase);
+            Assert.Single(host.Hits);
+        }
+
+        [Fact]
+        public async Task Calls_at_the_same_moment_with_one_token_send_exactly_once()
+        {
+            await using var host = await Host.Start(1);
+            await using var client = await host.Client("FieldPartner:u1");
+            var values = new Dictionary<string, object?> { ["ApartmentName"] = "Lake View" };
+            var token = Text(await client.CallToolAsync("apartments_add_save", values))["confirmationToken"]!.ToString();
+            var confirm = new Dictionary<string, object?>(values) { ["confirmationToken"] = token };
+
+            var results = await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => client.CallToolAsync("apartments_add_save", confirm).AsTask()));
+            Assert.Equal(1, results.Count(r => r.IsError != true));
+            Assert.Single(host.Hits);
+        }
+
+        [Fact]
+        public async Task A_failed_send_still_spends_the_token_because_the_outcome_is_not_known()
+        {
+            await using var host = await Host.Start(1);
+            await using var client = await host.Client("FieldPartner:u1");
+            var values = new Dictionary<string, object?> { ["ApartmentName"] = "Lake View" };
+            var token = Text(await client.CallToolAsync("apartments_add_save", values))["confirmationToken"]!.ToString();
+            var confirm = new Dictionary<string, object?>(values) { ["confirmationToken"] = token };
+
+            host.FailWith = 500;
+            Assert.True((await client.CallToolAsync("apartments_add_save", confirm)).IsError);
+            host.FailWith = 0;
+            var retry = await client.CallToolAsync("apartments_add_save", confirm);
+            Assert.True(retry.IsError);
+            Assert.Contains("already used", Message(retry));
+            Assert.Single(host.Hits);                                        // only the failed attempt reached the API
+        }
+
+        [Fact]
+        public async Task Wrong_values_or_another_sign_in_do_not_spend_the_token_and_say_why()
+        {
+            await using var host = await Host.Start(1);
+            await using var mine = await host.Client("FieldPartner:u1");
+            await using var theirs = await host.Client("FieldPartner:u2");
+            var values = new Dictionary<string, object?> { ["ApartmentName"] = "Lake View" };
+            var token = Text(await mine.CallToolAsync("apartments_add_save", values))["confirmationToken"]!.ToString();
+
+            var other = await theirs.CallToolAsync("apartments_add_save", new Dictionary<string, object?>(values) { ["confirmationToken"] = token });
+            Assert.Contains("another sign-in", Message(other));
+            var changed = await mine.CallToolAsync("apartments_add_save", new Dictionary<string, object?> { ["ApartmentName"] = "Other", ["confirmationToken"] = token });
+            Assert.Contains("values changed", Message(changed));
+            Assert.Empty(host.Hits);
+
+            // The owner can still confirm with the right values.
+            Assert.False((await mine.CallToolAsync("apartments_add_save", new Dictionary<string, object?>(values) { ["confirmationToken"] = token })).IsError);
+            Assert.Single(host.Hits);
         }
 
         [Fact]
