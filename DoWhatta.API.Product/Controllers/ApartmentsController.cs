@@ -31,6 +31,21 @@ using Microsoft.AspNetCore.Authorization;
             return mapper.Map<List<ApartmentsResponse>>(await home.MyApartments(caller, ct));
         }
 
+        /// <summary>
+        /// What the Add Apartment form starts with, so nobody fills in every step and is stopped at Save. Someone who is not an
+        /// Admin and has no field partner profile can only save an apartment with their own number as contact number, so the
+        /// number is filled in (they can still change it). A Field Partner in that state is also told the profile is missing
+        /// (ProfileNotice), so the form can say so before it starts and link to the profile step.
+        /// </summary>
+        [HttpGet("new")]
+        public async Task<ActionResult<ApartmentDraft>> GetNew(CancellationToken ct)
+        {
+            var caller = KonnetCaller.From(User);
+            if (caller.IsAdmin || caller.Mobile is null) return new ApartmentDraft(null, null);
+            var partner = await home.FindFieldPartner(caller, ct);
+            return ApartmentDraft.For(caller, partner is not null);
+        }
+
         /// <summary>Apartments listed for booking (listing switched on, not suspended), for brand partners to choose from.</summary>
         [HttpGet("listed")]
         public async Task<List<ApartmentsResponse>> GetListed(CancellationToken ct) =>
