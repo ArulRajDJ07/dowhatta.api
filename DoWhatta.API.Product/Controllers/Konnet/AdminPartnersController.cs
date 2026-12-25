@@ -11,7 +11,7 @@ namespace DoWhatta.API.Product.Controllers.Konnet
     [Authorize]
     [Route("api/product/konnet/partners")]
     [ApiController]
-    public class AdminPartnersController(IAdminPartnerOverview overview) : ControllerBase
+    public class AdminPartnersController(IAdminPartnerOverviewService overview) : ControllerBase
     {
         /// <summary>Every partner as a card: name, city, photo, approval status and today's task summary. No contact or bank details.</summary>
         [HttpGet]
