@@ -146,5 +146,23 @@ namespace DoWhatta.API.Product.Tests
             Assert.NotNull(bus.Sent);
             Assert.IsType<NotFoundResult>((await c.Update(99, new AddApartmentAvailabilityRequest(), default)).Result);
         }
+
+        [Fact]
+        public async Task Availability_can_be_added_only_for_your_own_apartment_and_listed_only_by_Admin()
+        {
+            var (stranger, bus1) = Avail("ApartmentPartner", 8);
+            Assert.Equal(403, Assert.IsType<ObjectResult>((await stranger.Create(new AddApartmentAvailabilityRequest { ApartmentId = 7 }, default)).Result).StatusCode);
+            Assert.Equal(403, Assert.IsType<ObjectResult>((await stranger.GetAll()).Result).StatusCode);
+            Assert.Null(bus1.Sent);
+
+            var (owner, bus2) = Avail("ApartmentPartner", 7);
+            await owner.Create(new AddApartmentAvailabilityRequest { ApartmentId = 7, IsListingEnabled = true }, default);
+            Assert.IsType<AddApartmentAvailabilityCommand>(bus2.Sent);
+            Assert.Equal(403, Assert.IsType<ObjectResult>((await owner.GetAll()).Result).StatusCode);
+
+            var (admin, bus3) = Avail("Admin");
+            await admin.Create(new AddApartmentAvailabilityRequest { ApartmentId = 9 }, default);
+            Assert.IsType<AddApartmentAvailabilityCommand>(bus3.Sent);
+        }
     }
 }
