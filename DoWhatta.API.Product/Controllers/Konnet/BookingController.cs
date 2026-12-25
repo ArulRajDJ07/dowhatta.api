@@ -116,6 +116,33 @@ namespace DoWhatta.API.Product.Controllers.Konnet
             catch (DbUpdateException ex) when (IsSlotClash(ex)) { return SlotTakenProblem(); }
         }
 
+        /// <summary>
+        /// A brand cancels its own booking, whether it is Pending or already accepted (Confirmed); nothing else about the
+        /// booking can change here. Admin may cancel any booking. Cancelling a cancelled booking is a no-op. A booking records
+        /// no payment today and the API cannot collect or refund money, so no late-cancellation charge is applied yet.
+        /// </summary>
+        [HttpPost("{id:int}/cancel")]
+        public async Task<ActionResult<BookingResponse>> Cancel(int id, CancellationToken ct)
+        {
+            var booking = (await bookings.FindAllAsync(b => b.Id == id, ct)).FirstOrDefault();
+            if (booking is null) return NotFound();
+
+            var caller = KonnetCaller.From(User);
+            if (!caller.IsAdmin)
+            {
+                var brand = (await brands.FindAllAsync(b => b.Id == booking.BrandId, ct)).FirstOrDefault();
+                if (brand is null || !caller.IsMine(brand.Phone))
+                    return Forbid403("Only the brand that made this booking can cancel it.");
+            }
+
+            if (!string.Equals(booking.Status, Cancelled, StringComparison.OrdinalIgnoreCase))
+            {
+                booking.Status = Cancelled;
+                booking = await bookings.UpdateAsync(booking, ct);
+            }
+            return mapper.Map<BookingResponse>(booking);
+        }
+
         private ObjectResult SlotTakenProblem() =>
             Problem("This apartment is already booked for that date and time slot.", statusCode: StatusCodes.Status409Conflict, title: "Conflict");
 

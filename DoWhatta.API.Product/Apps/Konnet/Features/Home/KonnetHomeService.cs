@@ -25,7 +25,8 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
         List<HomeTask> MyTasks, List<HomeTask> UpcomingTasks, List<HomeApartment> MyApartments, int ApartmentsAdded);
 
     public sealed record HomeBooking(int Id, DateTime BookingDate, string TimeSlot, string Status, decimal Amount,
-        int ApartmentId, string? ApartmentName, int BrandId, string? BrandName, int EventId, string? EventName);
+        int ApartmentId, string? ApartmentName, int BrandId, string? BrandName, int EventId, string? EventName,
+        bool CanCancel = false);
 
     public sealed record ApartmentPartnerSummary(int Apartments, int Listed, int UpcomingBookings, int PendingBookings, decimal UpcomingAmount);
 
@@ -233,7 +234,8 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
                 .Select(b => new HomeBooking(b.Id, b.BookingDate, b.TimeSlot, b.Status, b.Amount,
                     b.ApartmentId, apartmentNames.GetValueOrDefault(b.ApartmentId),
                     b.BrandId, brandNames.GetValueOrDefault(b.BrandId),
-                    b.EventId, eventNames.GetValueOrDefault(b.EventId)))
+                    b.EventId, eventNames.GetValueOrDefault(b.EventId),
+                    CanCancel: myBrandIds.Contains(b.BrandId) && !string.Equals(b.Status, "Cancelled", StringComparison.OrdinalIgnoreCase)))
                 .ToList();
         }
 
