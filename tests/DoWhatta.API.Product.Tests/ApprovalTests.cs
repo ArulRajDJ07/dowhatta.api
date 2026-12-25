@@ -102,6 +102,19 @@ namespace DoWhatta.API.Product.Tests
         }
 
         [Fact]
+        public async Task Only_admin_can_list_or_delete_partners()
+        {
+            var rows = new List<FieldPartner> { new() { Id = 1, MobileNumber = "9990000011" } };
+            foreach (var role in new[] { "FieldPartner", "ApartmentPartner", "BrandPartner" })
+            {
+                var c = WithUser(new global::FieldPartnerController(null!, Service(rows), null!), role);
+                Assert.Equal(403, Assert.IsType<ObjectResult>((await c.GetAll()).Result).StatusCode);
+                Assert.Equal(403, Assert.IsType<ObjectResult>((await c.Delete(1)).Result).StatusCode);
+            }
+            Assert.Single(rows);
+        }
+
+        [Fact]
         public async Task Tasks_go_only_to_approved_partners()
         {
             var rows = new List<FieldPartner>
