@@ -18,9 +18,13 @@ using Microsoft.AspNetCore.Authorization;
         /// <summary>Fields of the signed-in partner that hold an uploaded file id.</summary>
         private static readonly string[] FileFields = ["PanCard", "ProfilePhoto", "DrivingLicense"];
 
+        /// <summary>Every partner with bank, PAN, Aadhaar and licence details. Admin only, whatever the read guard knows about the product.</summary>
         [HttpGet("GetAll")]
-        public async Task<List<FieldPartnerResponse>> GetAll() =>
-            await mediator.Send(new FindAllFieldPartnerQuery());
+        public async Task<ActionResult<List<FieldPartnerResponse>>> GetAll()
+        {
+            if (NotAdmin("Only an Admin can see all field partners.") is { } refused) return refused;
+            return await mediator.Send(new FindAllFieldPartnerQuery());
+        }
 
         /// <summary>Adds a partner, approved at once. Admin only; self-registered partners are created by PATCH me and start Pending.</summary>
         [HttpPost]
@@ -111,6 +115,9 @@ using Microsoft.AspNetCore.Authorization;
         }
 
         [HttpDelete("{id}")]
-        public async Task<long> Delete(long id) =>
-            await mediator.Send(new DeleteFieldPartnerCommand(id));
+        public async Task<ActionResult<long>> Delete(long id)
+        {
+            if (NotAdmin("Only an Admin can delete a field partner.") is { } refused) return refused;
+            return await mediator.Send(new DeleteFieldPartnerCommand(id));
+        }
     }
