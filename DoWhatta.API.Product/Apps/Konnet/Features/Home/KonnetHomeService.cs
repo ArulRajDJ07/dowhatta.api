@@ -45,7 +45,17 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
     /// map. There is no live GPS feed yet, so <see cref="LiveLocations"/> are the locations of today's tasks.
     /// ApartmentPartnerCount counts distinct apartment contact numbers, as apartment partners have no table of their own.
     /// </summary>
-    public sealed record AdminHome(DateTime Date, AdminCounts Counts, TaskProgress TodayProgress, List<PartnerLocation> LiveLocations);
+    public sealed record AdminHome(DateTime Date, AdminCounts Counts, TaskProgress TodayProgress, List<PartnerLocation> LiveLocations,
+        PartnerTrend? FieldPartnerTrend = null, List<PartnerActivityRow>? PartnerActivity = null);
+
+    /// <summary>
+    /// New field partners in the 7 days up to and including the day, against the 7 days before. Direction is "up", "down" or
+    /// "flat" and drives the arrow beside the partner count.
+    /// </summary>
+    public sealed record PartnerTrend(int NewThisWeek, int NewLastWeek, int Change, string Direction);
+
+    /// <summary>One approved partner's day: tasks completed of tasks scheduled, and the task they are on now (In Progress or Check-in).</summary>
+    public sealed record PartnerActivityRow(int PartnerId, string FullName, string? City, string? PhotoFileId, int Completed, int Total, int Percent, string? CurrentTask);
 
     #endregion
 
@@ -182,7 +192,16 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
                 .Select(t => new PartnerLocation(t.Id, t.FieldPartnerId, names.GetValueOrDefault(t.FieldPartnerId), t.Title, t.Status, t.Latitude!.Value, t.Longitude!.Value))
                 .ToList();
 
-            return new AdminHome(day, counts, Progress(today), locations);
+            return new AdminHome(day, counts, Progress(today), locations, Trend(partners, day), AdminPartnerOverview.Activity(partners, today));
+        }
+
+        private static PartnerTrend Trend(List<FieldPartner> partners, DateTime day)
+        {
+            var end = day.AddDays(1);
+            int Between(DateTime from, DateTime to) => partners.Count(p => p.CreatedAt is { } c && c.UtcDateTime >= from && c.UtcDateTime < to);
+            var thisWeek = Between(end.AddDays(-7), end);
+            var lastWeek = Between(end.AddDays(-14), end.AddDays(-7));
+            return new PartnerTrend(thisWeek, lastWeek, thisWeek - lastWeek, thisWeek > lastWeek ? "up" : thisWeek < lastWeek ? "down" : "flat");
         }
 
         public async Task<FieldPartner?> FindFieldPartner(KonnetCaller caller, CancellationToken ct = default)
