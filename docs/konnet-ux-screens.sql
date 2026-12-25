@@ -57,6 +57,57 @@ BEGIN
     PRINT CONCAT('3. photos field added to Admin Apartments: ', @@ROWCOUNT);
 END
 
+/* 4. Admin Home, Approve Partners: a "View all" link to the Field Partners page (the card shows only two requests). */
+UPDATE s SET s.WorkflowJson = JSON_MODIFY(s.WorkflowJson, '$.list.viewAll', JSON_QUERY('{"label":"View all","route":"field-partners"}')), s.ModifiedAt = @Now
+FROM dbo.PageSection s JOIN @Page k ON k.Id = s.FeaturePageId
+WHERE k.Slug = 'admin/dashboard' AND s.IsDeleted = 0 AND s.PageTitle = 'Approve Partners' AND JSON_QUERY(s.WorkflowJson, '$.list.viewAll') IS NULL;
+PRINT CONCAT('4. view-all link on Approve Partners: ', @@ROWCOUNT);
+
+/* 5. Field Partners: the list heading gives way to the page title, so Add Field Partner sits right under it, as on the slide;
+      and the day's Field Partner Activity, the same figures as on Home, closes the page. */
+UPDATE s SET s.PageTitle = NULL, s.ModifiedAt = @Now
+FROM dbo.PageSection s JOIN @Page k ON k.Id = s.FeaturePageId
+WHERE k.Slug = 'field-partners' AND s.IsDeleted = 0 AND s.PageTitle = 'Partner list';
+PRINT CONCAT('5a. partner list heading cleared: ', @@ROWCOUNT);
+
+DECLARE @HomeActivity int = (SELECT TOP 1 s.Id FROM dbo.PageSection s JOIN @Page k ON k.Id = s.FeaturePageId
+                             WHERE k.Slug = 'admin/dashboard' AND s.IsDeleted = 0 AND s.PageTitle = 'Field partner activity' ORDER BY s.Id);
+IF @Fp IS NOT NULL AND @HomeActivity IS NOT NULL
+   AND NOT EXISTS (SELECT 1 FROM dbo.PageSection WHERE FeaturePageId = @Fp AND IsDeleted = 0 AND PageTitle = 'Field partner activity')
+BEGIN
+    DECLARE @NewSec TABLE (Id int);
+    INSERT dbo.PageSection (FeaturePageId, PageTitle, EntityName, Description, DisplayOrder, IsVisible, LayoutTemplate, SaveConfigJson, WorkflowJson, IsPublic, IsActive, CreatedAt, ModifiedAt, ModifiedBy, IsDeleted)
+    OUTPUT inserted.Id INTO @NewSec
+    SELECT @Fp, PageTitle, EntityName, Description, 10, IsVisible, LayoutTemplate, SaveConfigJson,
+           JSON_MODIFY(WorkflowJson, '$.section.width', NULL), IsPublic, IsActive, @Now, @Now, ModifiedBy, 0
+    FROM dbo.PageSection WHERE Id = @HomeActivity;
+    INSERT dbo.PageField (PageSectionId, FieldName, FieldType, Placeholder, EntityFieldName, Tooltip, Value, DisplayOrder, IsRequired, IsVisible, IsReadOnly,
+                          Row, Width, CssClass, Style, OptionsJson, ValidationRulesJson, RenderConditionExpression, IsActive, CreatedAt, ModifiedAt, ModifiedBy, IsDeleted)
+    SELECT n.Id, f.FieldName, f.FieldType, f.Placeholder, f.EntityFieldName, f.Tooltip, f.Value, f.DisplayOrder, f.IsRequired, f.IsVisible, f.IsReadOnly,
+           f.Row, f.Width, f.CssClass, f.Style, f.OptionsJson, f.ValidationRulesJson, f.RenderConditionExpression, f.IsActive, @Now, @Now, f.ModifiedBy, 0
+    FROM dbo.PageField f CROSS JOIN @NewSec n WHERE f.PageSectionId = @HomeActivity AND f.IsDeleted = 0;
+    PRINT CONCAT('5b. Field Partner Activity added to Field Partners, fields: ', @@ROWCOUNT);
+END
+
+/* 6. Admin Tasks: an Add Task button, and a tap on a task opens its details (both pages exist and Admin may open them). */
+UPDATE s SET s.WorkflowJson = JSON_MODIFY(JSON_MODIFY(s.WorkflowJson,
+           '$.list.viewAll', JSON_QUERY('{"label":"Add Task","route":"tasks/add","style":"button"}')),
+           '$.events.OnRowClick', JSON_QUERY('[{"action":"navigate","route":"tasks/{{Row.id}}"}]')),
+       s.ModifiedAt = @Now
+FROM dbo.PageSection s JOIN @Page k ON k.Id = s.FeaturePageId
+WHERE k.Slug = 'admin/tasks' AND s.IsDeleted = 0 AND JSON_QUERY(s.WorkflowJson, '$.list.viewAll') IS NULL;
+PRINT CONCAT('6. Add Task and open-on-tap on Admin Tasks: ', @@ROWCOUNT);
+
+/* 7. Apartment lists (Admin Apartments and My Apartments) are lists of places: a building picture shows when there is no photo. */
+UPDATE s SET s.WorkflowJson = CASE WHEN JSON_QUERY(s.WorkflowJson, '$.section') IS NULL
+           THEN JSON_MODIFY(s.WorkflowJson, '$.section', JSON_QUERY('{"cssClass":"konnet-places"}'))
+           ELSE JSON_MODIFY(s.WorkflowJson, '$.section.cssClass', LTRIM(CONCAT(JSON_VALUE(s.WorkflowJson, '$.section.cssClass'), ' konnet-places'))) END,
+       s.ModifiedAt = @Now
+FROM dbo.PageSection s JOIN @Page k ON k.Id = s.FeaturePageId
+WHERE k.Slug IN ('admin/apartments', 'apartments') AND s.IsDeleted = 0 AND ISJSON(s.WorkflowJson) = 1
+  AND ISNULL(JSON_VALUE(s.WorkflowJson, '$.section.cssClass'), '') NOT LIKE '%konnet-places%';
+PRINT CONCAT('7. konnet-places on apartment lists: ', @@ROWCOUNT);
+
 COMMIT;
 
 /* Undo (run by hand; restores what this script changed):
@@ -72,5 +123,26 @@ WHERE f.ProductId = @P AND p.Slug = 'field-partners' AND s.PageTitle = 'Live loc
 -- 3. remove the copied photos field
 UPDATE pf SET pf.IsDeleted = 1 FROM dbo.PageField pf JOIN dbo.PageSection s ON s.Id = pf.PageSectionId JOIN dbo.FeaturePage p ON p.Id = s.FeaturePageId
 JOIN dbo.ProductFeature f ON f.Id = p.ProductFeatureId WHERE f.ProductId = @P AND p.Slug = 'admin/apartments' AND pf.EntityFieldName = 'Photos' AND pf.IsDeleted = 0;
+-- 4. no view-all link on Approve Partners
+UPDATE s SET s.WorkflowJson = JSON_MODIFY(s.WorkflowJson, '$.list.viewAll', NULL)
+FROM dbo.PageSection s JOIN dbo.FeaturePage p ON p.Id = s.FeaturePageId JOIN dbo.ProductFeature f ON f.Id = p.ProductFeatureId
+WHERE f.ProductId = @P AND p.Slug = 'admin/dashboard' AND s.PageTitle = 'Approve Partners' AND s.IsDeleted = 0;
+-- 5. partner list heading back; remove the activity section copied to Field Partners (and its fields)
+UPDATE s SET s.PageTitle = 'Partner list'
+FROM dbo.PageSection s JOIN dbo.FeaturePage p ON p.Id = s.FeaturePageId JOIN dbo.ProductFeature f ON f.Id = p.ProductFeatureId
+WHERE f.ProductId = @P AND p.Slug = 'field-partners' AND s.PageTitle IS NULL AND s.IsDeleted = 0 AND s.WorkflowJson LIKE '%fieldpartner/list%';
+UPDATE pf SET pf.IsDeleted = 1 FROM dbo.PageField pf JOIN dbo.PageSection s ON s.Id = pf.PageSectionId JOIN dbo.FeaturePage p ON p.Id = s.FeaturePageId
+JOIN dbo.ProductFeature f ON f.Id = p.ProductFeatureId WHERE f.ProductId = @P AND p.Slug = 'field-partners' AND s.PageTitle = 'Field partner activity' AND pf.IsDeleted = 0;
+UPDATE s SET s.IsDeleted = 1
+FROM dbo.PageSection s JOIN dbo.FeaturePage p ON p.Id = s.FeaturePageId JOIN dbo.ProductFeature f ON f.Id = p.ProductFeatureId
+WHERE f.ProductId = @P AND p.Slug = 'field-partners' AND s.PageTitle = 'Field partner activity' AND s.IsDeleted = 0;
+-- 6. no Add Task button or open-on-tap on Admin Tasks
+UPDATE s SET s.WorkflowJson = JSON_MODIFY(JSON_MODIFY(s.WorkflowJson, '$.list.viewAll', NULL), '$.events.OnRowClick', NULL)
+FROM dbo.PageSection s JOIN dbo.FeaturePage p ON p.Id = s.FeaturePageId JOIN dbo.ProductFeature f ON f.Id = p.ProductFeatureId
+WHERE f.ProductId = @P AND p.Slug = 'admin/tasks' AND s.IsDeleted = 0;
+-- 7. drop konnet-places
+UPDATE s SET s.WorkflowJson = JSON_MODIFY(s.WorkflowJson, '$.section.cssClass', NULLIF(LTRIM(RTRIM(REPLACE(JSON_VALUE(s.WorkflowJson, '$.section.cssClass'), 'konnet-places', ''))), ''))
+FROM dbo.PageSection s JOIN dbo.FeaturePage p ON p.Id = s.FeaturePageId JOIN dbo.ProductFeature f ON f.Id = p.ProductFeatureId
+WHERE f.ProductId = @P AND p.Slug IN ('admin/apartments', 'apartments') AND s.IsDeleted = 0;
 COMMIT;
 */
