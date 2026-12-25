@@ -10,6 +10,7 @@ using DoWhatta.API.Features.ProductFeatures.Mapper;
 using DoWhatta.API.Features.ProductNavigations.Mapper;
 using DoWhatta.API.Features.Products.Mapper;
 using DoWhatta.API.Features.User.Mapper;
+using DoWhatta.API.Mcp;
 using DoWhatta.API.Features.Webhookss.Mapper;
 using DoWhatta.API.Services;
 using DoWhatta.Platform.Builder;
@@ -75,6 +76,9 @@ namespace DoWhatta.API
             // Swap for an SMS provider once one is chosen.
             builder.Services.AddScoped<DoWhatta.API.Features.Onboarding.IOtpSender, DoWhatta.API.Features.Onboarding.LoggingOtpSender>();
 
+            // MCP endpoint for AI agents: draft tools only (off unless Mcp:Enabled; see docs/mcp.md).
+            builder.Services.AddPlatformMcp(builder.Configuration);
+
             builder.Services.AddScoped<DoWhattaCodeGenerator>();
 
             // Register License Security Service for cryptographic operations
@@ -115,6 +119,7 @@ namespace DoWhatta.API
 
             app.UseCors("AllowBlazorClient");
             app.ConfigureApplication();
+            app.MapPlatformMcp();
             // yet to implement NotificationHub 
 
             app.Run();
