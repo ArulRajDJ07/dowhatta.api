@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Text.Encodings.Web;
 using System.Text.Json.Nodes;
 using DoWhatta.API.Mcp;
+using DoWhatta.API.Security;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -28,7 +29,10 @@ namespace DoWhatta.API.Platform.Tests
             {
                 var h = Request.Headers.Authorization.ToString();
                 if (!h.StartsWith("Bearer ")) return Task.FromResult(AuthenticateResult.NoResult());
-                var id = new ClaimsIdentity(new[] { new Claim("sub", h["Bearer ".Length..]) }, "Test");
+                var token = h["Bearer ".Length..];
+                // "partner-..." tokens are app users; everyone else is a Studio builder.
+                var role = token.StartsWith("partner") ? "FieldPartner" : "StudioBuilder";
+                var id = new ClaimsIdentity(new[] { new Claim("sub", token), new Claim(ClaimTypes.Role, role) }, "Test");
                 return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(id), "Test")));
             }
         }
@@ -50,6 +54,7 @@ namespace DoWhatta.API.Platform.Tests
                 b.Configuration.AddInMemoryCollection(settings);
                 b.Services.AddAuthentication("Test").AddScheme<AuthenticationSchemeOptions, TestAuth>("Test", _ => { });
                 b.Services.AddAuthorization();
+                b.Services.AddStudioBuilderPolicy();
                 b.Services.AddPlatformMcp(b.Configuration);
                 var app = b.Build();
                 app.UseAuthentication();
@@ -100,6 +105,17 @@ namespace DoWhatta.API.Platform.Tests
                 Assert.Equal(System.Net.HttpStatusCode.NotFound, (await http.PostAsync(off.Url + "/mcp", new StringContent("{}", System.Text.Encoding.UTF8, "application/json"))).StatusCode);
             await using var on = await Host.Start();
             Assert.Equal(System.Net.HttpStatusCode.Unauthorized, (await http.PostAsync(on.Url + "/mcp", new StringContent("{}", System.Text.Encoding.UTF8, "application/json"))).StatusCode);
+        }
+
+        [Fact]
+        public async Task A_partner_token_cannot_use_the_endpoint()
+        {
+            await using var host = await Host.Start();
+            using var http = new HttpClient();
+            using var req = new HttpRequestMessage(HttpMethod.Post, host.Url + "/mcp") { Content = new StringContent("{}", System.Text.Encoding.UTF8, "application/json") };
+            req.Headers.TryAddWithoutValidation("Authorization", "Bearer partner-1");
+            Assert.Equal(System.Net.HttpStatusCode.Forbidden, (await http.SendAsync(req)).StatusCode);
+            Assert.Empty(host.Hits);
         }
 
         [Fact]

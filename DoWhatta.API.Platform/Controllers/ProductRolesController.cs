@@ -10,7 +10,7 @@ namespace DoWhatta.API.Controllers
     /// </summary>
     [Route("api/studio/products/{productId:int}/roles")]
     [ApiController]
-    [Authorize]
+    [Authorize(Policy = DoWhatta.API.Security.StudioBuilderPolicy.Name)]
     public class ProductRolesController(IProductRoleService service) : ControllerBase
     {
         [HttpGet]

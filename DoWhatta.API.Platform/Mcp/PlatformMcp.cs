@@ -241,7 +241,7 @@ namespace DoWhatta.API.Mcp
         {
             var options = app.Services.GetRequiredService<IOptions<PlatformMcpOptions>>().Value;
             if (!options.Enabled) return app;
-            app.MapMcp(options.Path).RequireAuthorization();
+            app.MapMcp(options.Path).RequireAuthorization(DoWhatta.API.Security.StudioBuilderPolicy.Name);
             app.Logger.LogInformation("MCP endpoint is on at {Path}: draft tools only.", options.Path);
             return app;
         }

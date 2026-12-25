@@ -11,6 +11,7 @@ using DoWhatta.API.Features.ProductNavigations.Mapper;
 using DoWhatta.API.Features.Products.Mapper;
 using DoWhatta.API.Features.User.Mapper;
 using DoWhatta.API.Mcp;
+using DoWhatta.API.Security;
 using DoWhatta.API.Features.Webhookss.Mapper;
 using DoWhatta.API.Services;
 using DoWhatta.Platform.Builder;
@@ -78,6 +79,9 @@ namespace DoWhatta.API
 
             // MCP endpoint for AI agents: draft tools only (off unless Mcp:Enabled; see docs/mcp.md).
             builder.Services.AddPlatformMcp(builder.Configuration);
+
+            // Studio is for builders: a token needs the StudioBuilder role (see Security/StudioBuilderPolicy.cs).
+            builder.Services.AddStudioBuilderPolicy();
 
             builder.Services.AddScoped<DoWhattaCodeGenerator>();
 
