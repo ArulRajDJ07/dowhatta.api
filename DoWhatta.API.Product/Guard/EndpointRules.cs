@@ -5,7 +5,8 @@ using DoWhatta.Platform.DTO.Runtime.Models;
 namespace DoWhatta.API.Product.Guard
 {
     /// <summary>One write the published metadata lets a page make: where it goes and which page and fields it belongs to.</summary>
-    public sealed record EndpointRule(string Method, Regex Path, string PageKey, bool IsSave, IReadOnlyList<FieldDto> Fields);
+    /// <param name="Template">The url as published, reduced to its path (e.g. "/api/product/partnertask/{id}"); the MCP tools use it to call the endpoint.</param>
+    public sealed record EndpointRule(string Method, Regex Path, string PageKey, bool IsSave, IReadOnlyList<FieldDto> Fields, string? Template = null);
 
     /// <summary>
     /// Reads the write endpoints a snapshot declares: a page's or section's SaveConfigJson (url, editUrl) and the non-GET
@@ -67,11 +68,14 @@ namespace DoWhatta.API.Product.Guard
         {
             if (string.IsNullOrWhiteSpace(url) || method.Equals("GET", StringComparison.OrdinalIgnoreCase) == !reads) return;
             var path = url.Trim();
-            if (Uri.TryCreate(path, UriKind.Absolute, out var abs)) path = abs.AbsolutePath;
+            // Only a full http(s) address is reduced to its path. On Linux "/api/x" also parses as an absolute (file) uri, and AbsolutePath would
+            // percent-encode the {placeholders}, so the rule would never match.
+            if (Uri.TryCreate(path, UriKind.Absolute, out var abs) && (abs.Scheme == Uri.UriSchemeHttp || abs.Scheme == Uri.UriSchemeHttps))
+                path = Uri.UnescapeDataString(abs.AbsolutePath);
             path = path.Split('?')[0].Trim('/');
             var pattern = "^/?" + string.Join("/", path.Split('/').Select(seg =>
                 seg.Contains('{') ? (reads ? "(?!GetAll(?:/|$))[^/]+" : "[^/]+") : Regex.Escape(seg))) + "/?$";
-            rules.Add(new EndpointRule(method.ToUpperInvariant(), new Regex(pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant), pageKey, isSave, fields));
+            rules.Add(new EndpointRule(method.ToUpperInvariant(), new Regex(pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant), pageKey, isSave, fields, "/" + path));
         }
 
         private static JsonObject? Parse(string? json)
