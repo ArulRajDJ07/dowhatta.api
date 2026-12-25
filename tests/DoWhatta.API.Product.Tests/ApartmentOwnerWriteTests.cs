@@ -150,5 +150,16 @@ namespace DoWhatta.API.Product.Tests
             var (c, _) = Make("Admin");
             Assert.IsType<NotFoundResult>((await c.GetById(99, default)).Result);
         }
+
+        [Fact]
+        public async Task A_save_without_a_contact_number_keeps_the_stored_one()
+        {
+            foreach (var role in new[] { "Admin", "ApartmentPartner" })
+            {
+                var (c, bus) = Make(role, 7);
+                await c.Update(7, new AddApartmentsRequest { ApartmentName = "B" }, default);
+                Assert.Equal("9990000001", ((UpdateApartmentsCommand)bus.Sent!).Request.ContactNumber);
+            }
+        }
     }
 }

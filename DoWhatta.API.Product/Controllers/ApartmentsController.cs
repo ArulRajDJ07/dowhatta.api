@@ -96,6 +96,8 @@ using Microsoft.AspNetCore.Authorization;
                 // The field that decides whose apartment it is stays as it is (the request has no FieldPartnerID).
                 request.ContactNumber = current.ContactNumber;
             }
+            // The edit screen shows the contact number read-only and does not send it: keep what is stored.
+            if (string.IsNullOrWhiteSpace(request.ContactNumber)) request.ContactNumber = current.ContactNumber;
             if (await photos.Validate(User, request.Photos, current.Photos, ct) is { } photoError)
                 return ValidationProblem(new ValidationProblemDetails(new Dictionary<string, string[]> { ["Photos"] = [photoError] }) { Status = 400 });
             request.Id = id;
