@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Reflection;
 using System.Text.Json;
 using AutoMapper;
+using DoWhatta.API.Product.Apps.Konnet.Features.Home;
 using DoWhatta.API.Product.Data.Konnet.Repositories.Interfaces;
 using DoWhatta.Platform.Core.DependencyInjection;
 using DoWhatta.Platform.DTO.Features.FieldPartners.Models;
@@ -28,7 +29,34 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.FieldPartners
 
         /// <summary>Partners waiting for approval, oldest first, for the Admin's Approve Partners list.</summary>
         Task<List<PendingPartnerItem>> ListPending(CancellationToken ct = default);
+
+        /// <summary>
+        /// An Admin adds a partner (already Approved). Only name, mobile number and city are needed; the partner gives the rest
+        /// (and their documents) after signing in with the same number. Callers must already have checked that the caller is an Admin.
+        /// </summary>
+        Task<FieldPartnerProfileResponse> AddByAdmin(AdminAddPartnerRequest request, CancellationToken ct = default);
+
+        /// <summary>Every partner, newest first, as the Admin's Field Partners list shows them (no documents, no bank details).</summary>
+        Task<List<AdminPartnerItem>> ListForAdmin(CancellationToken ct = default);
     }
+
+    /// <summary>What an Admin types to add a field partner. Text only: dates, documents and bank details come from the partner.</summary>
+    public sealed class AdminAddPartnerRequest
+    {
+        public string? FullName { get; set; }
+        /// <summary>Digits, with or without a country code and spaces, e.g. "98765 43210" or "+91 98765 43210".</summary>
+        public string? MobileNumber { get; set; }
+        public string? City { get; set; }
+        public string? EmailAddress { get; set; }
+        public string? Pincode { get; set; }
+        public string? CurrentAddress { get; set; }
+        public string? VehicleType { get; set; }
+        /// <summary>File id (api/product/files) of the partner's profile picture, uploaded by the Admin.</summary>
+        public string? ProfilePhoto { get; set; }
+    }
+
+    /// <summary>One row of the Admin's Field Partners list. ProfilePhoto is a file id, shown as a picture on the row.</summary>
+    public sealed record AdminPartnerItem(int Id, string FullName, string? MobileNumber, string? City, string? VehicleType, string ApprovalStatus, string? ProfilePhoto);
 
     /// <summary>One row of the Approve Partners list. <c>Name</c> falls back to the mobile number when the partner has not entered a name.</summary>
     public sealed record PendingPartnerItem(int Id, string Name, string? City, string? MobileNumber, string ApprovalStatus);
@@ -79,6 +107,49 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.FieldPartners
                     p.City, p.MobileNumber, p.ApprovalStatus))
                 .ToList();
 
+        public async Task<FieldPartnerProfileResponse> AddByAdmin(AdminAddPartnerRequest request, CancellationToken ct = default)
+        {
+            var errors = new List<string>();
+            var name = Clean(request.FullName);
+            var city = Clean(request.City);
+            if (name is null) errors.Add("Full name is required.");
+            if (city is null) errors.Add("City is required.");
+
+            // Stored as digits only, the way sign-in stores the number from the token, so the partner's own sign-in finds this row.
+            var mobile = new string((request.MobileNumber ?? "").Where(char.IsDigit).ToArray());
+            var key = KonnetCaller.PhoneKey(mobile);
+            if (mobile.Length > 15 || key is null) errors.Add("Mobile number must be 7 to 15 digits.");
+            else if ((await repository.FindAllAsync(p => !p.IsDeleted, ct)).Any(p => KonnetCaller.PhoneKey(p.MobileNumber) == key))
+                errors.Add("A field partner with this mobile number already exists.");
+
+            var email = Clean(request.EmailAddress);
+            if (email is not null && !new EmailAddressAttribute().IsValid(email)) errors.Add("Email is not valid.");
+            if (errors.Count > 0) throw new ValidationException(string.Join(" ", errors));
+
+            var partner = NewDraft(mobile);
+            partner.FullName = name!;
+            partner.City = city!;
+            partner.EmailAddress = email;
+            partner.Pincode = Clean(request.Pincode) ?? string.Empty;
+            partner.CurrentAddress = Clean(request.CurrentAddress) ?? string.Empty;
+            partner.VehicleType = Clean(request.VehicleType) ?? string.Empty;
+            partner.ProfilePhoto = Clean(request.ProfilePhoto) ?? string.Empty;
+            partner.ApprovalStatus = ApprovalStatuses.Approved;
+            return ToResponse(await repository.AddAsync(partner, ct));
+        }
+
+        public async Task<List<AdminPartnerItem>> ListForAdmin(CancellationToken ct = default) =>
+            (await repository.FindAllAsync(p => !p.IsDeleted, ct))
+                .OrderByDescending(p => p.Id)
+                .Select(p => new AdminPartnerItem(
+                    p.Id,
+                    !string.IsNullOrWhiteSpace(p.FullName) ? p.FullName : (!string.IsNullOrWhiteSpace(p.MobileNumber) ? p.MobileNumber : $"Partner {p.Id}"),
+                    p.MobileNumber, p.City, string.IsNullOrWhiteSpace(p.VehicleType) ? null : p.VehicleType, p.ApprovalStatus,
+                    string.IsNullOrWhiteSpace(p.ProfilePhoto) ? null : p.ProfilePhoto))
+                .ToList();
+
+        private static string? Clean(string? v) => string.IsNullOrWhiteSpace(v) ? null : v.Trim();
+
         public async Task<FieldPartnerProfileResponse?> GetMine(string mobileNumber, CancellationToken ct = default)
         {
             var partner = await FindMine(mobileNumber, ct);
@@ -102,12 +173,17 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.FieldPartners
 
         private async Task<FieldPartner?> FindMine(string mobileNumber, CancellationToken ct)
         {
-            var id = (await repository.FindAllAsync(p => p.MobileNumber == mobileNumber, ct)).OrderBy(p => p.Id).Select(p => (int?)p.Id).FirstOrDefault();
+            // Same rule as the rest of Konnet ("mine" = same last 10 digits), so a partner an Admin added as 9876543210 is
+            // found when they sign in as 919876543210.
+            var key = KonnetCaller.PhoneKey(mobileNumber);
+            var id = (await repository.FindAllAsync(p => !p.IsDeleted, ct))
+                .Where(p => p.MobileNumber == mobileNumber || (key is not null && KonnetCaller.PhoneKey(p.MobileNumber) == key))
+                .OrderBy(p => p.Id).Select(p => (int?)p.Id).FirstOrDefault();
             return id is null ? null : await repository.FindByIdAsync(id.Value, ct);
         }
 
         // Required strings start empty (the columns are NOT NULL); optional ones stay null.
-        private static FieldPartner NewDraft(string mobileNumber)
+        internal static FieldPartner NewDraft(string mobileNumber)
         {
             var partner = new FieldPartner();
             foreach (var p in Patchable.Values.Where(p => p.PropertyType == typeof(string) && IsRequired(p)))
