@@ -34,11 +34,15 @@ IF @Fp IS NOT NULL
 BEGIN
     DECLARE @ListOrder int = (SELECT MAX(DisplayOrder) FROM dbo.PageSection WHERE FeaturePageId = @Fp AND IsDeleted = 0 AND PageTitle = 'Partner list');
     UPDATE dbo.PageSection
-    SET DisplayOrder = ISNULL(@ListOrder, 2) + 1,
-        WorkflowJson = JSON_MODIFY(WorkflowJson, '$.list.emptyText', 'No partner is sharing their location right now'),
-        ModifiedAt = @Now
+    SET DisplayOrder = ISNULL(@ListOrder, 2) + 1, ModifiedAt = @Now
     WHERE FeaturePageId = @Fp AND IsDeleted = 0 AND PageTitle = 'Live location' AND DisplayOrder <= ISNULL(@ListOrder, 2);
-    PRINT CONCAT('2. live location moved under the partner list: ', @@ROWCOUNT);
+    PRINT CONCAT('2a. live location moved under the partner list: ', @@ROWCOUNT);
+    -- Its empty message said 'No field partners yet' (the default), which is wrong while partners are listed above it.
+    UPDATE dbo.PageSection
+    SET WorkflowJson = JSON_MODIFY(WorkflowJson, '$.list.emptyText', 'No partner is sharing their location right now'), ModifiedAt = @Now
+    WHERE FeaturePageId = @Fp AND IsDeleted = 0 AND PageTitle = 'Live location'
+      AND ISNULL(JSON_VALUE(WorkflowJson, '$.list.emptyText'), '') <> 'No partner is sharing their location right now';
+    PRINT CONCAT('2b. live location empty message: ', @@ROWCOUNT);
 END
 
 /* 3. Admin Apartments: a Photos field like the one on My Apartments, so each card shows the apartment's photo. */
