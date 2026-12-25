@@ -112,6 +112,32 @@ WHERE k.Slug IN ('admin/apartments', 'apartments') AND s.IsDeleted = 0 AND ISJSO
   AND ISNULL(JSON_VALUE(s.WorkflowJson, '$.section.cssClass'), '') NOT LIKE '%konnet-places%';
 PRINT CONCAT('7. konnet-places on apartment lists: ', @@ROWCOUNT);
 
+/* 8. Admin Tasks: drop-down filters by type and status, and fuller cards: address, date and time, and type on their own
+      lines with icons (list.filters and list.lines need the web's list-filters change; without it they are ignored).
+      The address, type and start time are added as read-only values, copied from the section's own Location field. */
+DECLARE @Tasks int = (SELECT TOP 1 s.Id FROM dbo.PageSection s JOIN @Page k ON k.Id = s.FeaturePageId
+                      WHERE k.Slug = 'admin/tasks' AND s.IsDeleted = 0 ORDER BY s.DisplayOrder, s.Id);
+DECLARE @TaskLoc int = (SELECT TOP 1 Id FROM dbo.PageField WHERE PageSectionId = @Tasks AND EntityFieldName = 'Location' AND IsDeleted = 0 ORDER BY Id);
+IF @Tasks IS NOT NULL AND @TaskLoc IS NOT NULL
+BEGIN
+    INSERT dbo.PageField (PageSectionId, FieldName, FieldType, Placeholder, EntityFieldName, Tooltip, Value, DisplayOrder, IsRequired, IsVisible, IsReadOnly,
+                          Row, Width, CssClass, Style, OptionsJson, ValidationRulesJson, RenderConditionExpression, IsActive, CreatedAt, ModifiedAt, ModifiedBy, IsDeleted)
+    SELECT @Tasks, n.FieldName, f.FieldType, NULL, n.EntityFieldName, NULL, NULL, n.DisplayOrder, 0, 1, 1,
+           f.Row, f.Width, NULL, NULL, NULL, NULL, NULL, 1, @Now, @Now, f.ModifiedBy, 0
+    FROM dbo.PageField f
+    CROSS JOIN (VALUES ('Address', 'Address', 6), ('Time', 'StartTime', 7), ('Type', 'TaskType', 8)) n(FieldName, EntityFieldName, DisplayOrder)
+    WHERE f.Id = @TaskLoc
+      AND NOT EXISTS (SELECT 1 FROM dbo.PageField x WHERE x.PageSectionId = @Tasks AND x.EntityFieldName = n.EntityFieldName AND x.IsDeleted = 0);
+    PRINT CONCAT('8a. address, time and type added to Admin Tasks: ', @@ROWCOUNT);
+    UPDATE dbo.PageSection
+    SET WorkflowJson = JSON_MODIFY(JSON_MODIFY(WorkflowJson,
+            '$.list.filters', JSON_QUERY('[{"label":"Type","field":"taskType"},{"label":"Status","field":"status"}]')),
+            '$.list.lines', JSON_QUERY('[{"fields":["Address"],"icon":"map-marker-alt"},{"fields":["ScheduledDate","StartTime"],"icon":"calendar-alt"},{"fields":["TaskType"],"icon":"tag"}]')),
+        ModifiedAt = @Now
+    WHERE Id = @Tasks AND JSON_QUERY(WorkflowJson, '$.list.filters') IS NULL;
+    PRINT CONCAT('8b. filters and card lines on Admin Tasks: ', @@ROWCOUNT);
+END
+
 COMMIT;
 
 /* Undo (run by hand; restores what this script changed):
@@ -148,5 +174,11 @@ WHERE f.ProductId = @P AND p.Slug = 'admin/tasks' AND s.IsDeleted = 0;
 UPDATE s SET s.WorkflowJson = JSON_MODIFY(s.WorkflowJson, '$.section.cssClass', NULLIF(LTRIM(RTRIM(REPLACE(JSON_VALUE(s.WorkflowJson, '$.section.cssClass'), 'konnet-places', ''))), ''))
 FROM dbo.PageSection s JOIN dbo.FeaturePage p ON p.Id = s.FeaturePageId JOIN dbo.ProductFeature f ON f.Id = p.ProductFeatureId
 WHERE f.ProductId = @P AND p.Slug IN ('admin/apartments', 'apartments') AND s.IsDeleted = 0;
+-- 8. no filters or card lines on Admin Tasks; remove the added address, time and type
+UPDATE s SET s.WorkflowJson = JSON_MODIFY(JSON_MODIFY(s.WorkflowJson, '$.list.filters', NULL), '$.list.lines', NULL)
+FROM dbo.PageSection s JOIN dbo.FeaturePage p ON p.Id = s.FeaturePageId JOIN dbo.ProductFeature f ON f.Id = p.ProductFeatureId
+WHERE f.ProductId = @P AND p.Slug = 'admin/tasks' AND s.IsDeleted = 0;
+UPDATE pf SET pf.IsDeleted = 1 FROM dbo.PageField pf JOIN dbo.PageSection s ON s.Id = pf.PageSectionId JOIN dbo.FeaturePage p ON p.Id = s.FeaturePageId
+JOIN dbo.ProductFeature f ON f.Id = p.ProductFeatureId WHERE f.ProductId = @P AND p.Slug = 'admin/tasks' AND pf.EntityFieldName IN ('Address', 'StartTime', 'TaskType') AND pf.IsDeleted = 0;
 COMMIT;
 */
