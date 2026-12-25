@@ -14,7 +14,7 @@ namespace DoWhatta.API.Product.Mcp
     /// </summary>
     public sealed record McpToolSpec(
         string Name, string Description, McpToolKind Kind, string Method, string PathTemplate, IReadOnlyList<string> PathParams,
-        IReadOnlyList<FieldDto> Fields, string PageKey, JsonObject InputSchema)
+        IReadOnlyList<FieldDto> Fields, string PageKey, JsonObject InputSchema, string? PageName = null)
     {
         public bool IsWrite => Kind is McpToolKind.Save or McpToolKind.Action;
         public bool IsDelete => string.Equals(Method, "DELETE", StringComparison.OrdinalIgnoreCase);
@@ -95,7 +95,7 @@ namespace DoWhatta.API.Product.Mcp
             var kind = rule.IsSave ? McpToolKind.Save : McpToolKind.Action;
             var verb = rule.Method switch { "POST" when rule.IsSave => "Creates or saves", "PUT" or "PATCH" => "Changes", "DELETE" => "Deletes", _ => "Runs" };
             var description = $"{verb} through the \"{page.Name}\" page ({rule.Method} {rule.Template}). Changes data: always preview first and get the user's agreement before confirming.";
-            return new McpToolSpec(name, description, kind, rule.Method, rule.Template!, pathParams, fields, rule.PageKey, Schema(props, required));
+            return new McpToolSpec(name, description, kind, rule.Method, rule.Template!, pathParams, fields, rule.PageKey, Schema(props, required), page.Name);
         }
 
         private static McpToolSpec ReadTool(EndpointRule rule, PageDto page, string name)
@@ -105,7 +105,7 @@ namespace DoWhatta.API.Product.Mcp
             var required = new JsonArray();
             AddPathParams(props, required, pathParams);
             return new McpToolSpec(name, $"Reads what the \"{page.Name}\" page shows (GET {rule.Template}). Does not change anything.",
-                McpToolKind.Read, "GET", rule.Template!, pathParams, Array.Empty<FieldDto>(), rule.PageKey, Schema(props, required));
+                McpToolKind.Read, "GET", rule.Template!, pathParams, Array.Empty<FieldDto>(), rule.PageKey, Schema(props, required), page.Name);
         }
 
         private static McpToolSpec LookupTool(List<string> lookups)

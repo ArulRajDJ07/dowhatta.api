@@ -39,6 +39,7 @@ namespace DoWhatta.API.Product.Guard
         {
             var http = ctx.HttpContext;
             if (!Writes.Contains(http.Request.Method) || !http.Request.Path.StartsWithSegments("/api/product", StringComparison.OrdinalIgnoreCase)
+                || http.Request.Path.StartsWithSegments("/api/product/chat", StringComparison.OrdinalIgnoreCase)   // the assistant's own endpoints write nothing; its saves go through guarded endpoints
                 || ctx.ActionDescriptor.EndpointMetadata.OfType<Microsoft.AspNetCore.Authorization.IAllowAnonymous>().Any())
             { await next(); return; }
 

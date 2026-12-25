@@ -16,14 +16,19 @@ namespace DoWhatta.API.Product.Mcp
         public static IServiceCollection AddProductMcp(this IServiceCollection services, IConfiguration configuration)
         {
             services.Configure<McpOptions>(configuration.GetSection(McpOptions.SectionName));
-            if (!configuration.GetSection(McpOptions.SectionName).GetValue<bool>(nameof(McpOptions.Enabled))) return services;
+            var mcpOn = configuration.GetSection(McpOptions.SectionName).GetValue<bool>(nameof(McpOptions.Enabled));
+            var chatOn = configuration.GetSection(Chat.ChatOptions.SectionName).GetValue<bool>(nameof(Chat.ChatOptions.Enabled));
+            if (!mcpOn && !chatOn) return services;
 
+            // The tool services are shared by the MCP endpoint and the chat assistant.
             services.AddHttpContextAccessor();
             services.AddDataProtection();
             services.AddHttpClient(McpToolService.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(60));
             services.AddSingleton<IUsedConfirmations, InMemoryUsedConfirmations>();
             services.AddSingleton<ConfirmationGate>();
             services.AddScoped<McpToolService>();
+            if (chatOn) Chat.ChatExtensions.AddProductChat(services, configuration);
+            if (!mcpOn) return services;
 
             services.AddMcpServer(o => o.ServerInfo = new Implementation { Name = "dowhatta-product", Version = "1.0.0" })
                 .WithHttpTransport()
