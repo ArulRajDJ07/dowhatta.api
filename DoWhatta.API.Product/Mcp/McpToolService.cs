@@ -36,7 +36,7 @@ namespace DoWhatta.API.Product.Mcp
         IOptions<McpOptions> options,
         IHttpClientFactory httpClients,
         Microsoft.AspNetCore.Http.IHttpContextAccessor http,
-        IDataProtectionProvider dataProtection,
+        ConfirmationGate gate,
         IServer server,
         ILogger<McpToolService> logger)
     {
@@ -89,12 +89,11 @@ namespace DoWhatta.API.Product.Mcp
                     ["problems"] = JsonSerializer.SerializeToNode(problems)
                 }));
 
-            var protector = Protector();
-            var fingerprint = Fingerprint(user, tool.Name, path, body);
+            var signIn = $"{context.ResolveOrganizationId(user)}|{context.ResolvePlatformUserId(user)}";
+            var values = $"{path}|{Canonical(body)}";
             if (string.IsNullOrEmpty(token))
             {
-                var expires = DateTimeOffset.UtcNow.AddMinutes(Math.Max(1, _options.ConfirmationMinutes));
-                var issued = protector.Protect(fingerprint, expires);
+                var (issued, expires) = gate.Issue(signIn, tool.Name, values, TimeSpan.FromMinutes(Math.Max(1, _options.ConfirmationMinutes)));
                 return new McpToolResult(false, Json(new JsonObject
                 {
                     ["status"] = "confirmation_required",
@@ -105,19 +104,13 @@ namespace DoWhatta.API.Product.Mcp
                     ["values"] = body,
                     ["confirmationToken"] = issued,
                     ["expiresAtUtc"] = expires.UtcDateTime.ToString("O"),
-                    ["next"] = $"Only after the user agrees, call {tool.Name} again with exactly the same values and this confirmationToken."
+                    ["next"] = $"Only after the user agrees, call {tool.Name} again with exactly the same values and this confirmationToken. The token works once."
                 }));
             }
 
-            try
-            {
-                if (!string.Equals(protector.Unprotect(token), fingerprint, StringComparison.Ordinal))
-                    return Error("The values changed since the preview. Preview again and ask the user to confirm.");
-            }
-            catch (CryptographicException)
-            {
-                return Error("The confirmation is expired or not valid. Preview again and ask the user to confirm.");
-            }
+            // Spent here, before anything is sent: see ConfirmationGate.
+            var redeemed = gate.Redeem(token, signIn, tool.Name, values);
+            if (redeemed != ConfirmationResult.Ok) return Error(ConfirmationGate.Message(redeemed));
             return await Send(user, tool, path, body, ct);
         }
 
@@ -185,15 +178,6 @@ namespace DoWhatta.API.Product.Mcp
                 ?? throw new McpUnavailableException("Set Mcp:InternalBaseUrl: the address this API listens on is not known.");
             foreach (var any in new[] { "://*", "://+", "://0.0.0.0", "://[::]" }) first = first.Replace(any, "://localhost");
             return new Uri(first);
-        }
-
-        private ITimeLimitedDataProtector Protector() =>
-            dataProtection.CreateProtector("DoWhatta.Product.Mcp.Confirmation.v1").ToTimeLimitedDataProtector();
-
-        private string Fingerprint(ClaimsPrincipal user, string tool, string path, JsonObject body)
-        {
-            var text = $"{context.ResolveOrganizationId(user)}|{context.ResolvePlatformUserId(user)}|{tool}|{path}|{Canonical(body)}";
-            return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
         }
 
         private static string Canonical(JsonNode? n) => n switch

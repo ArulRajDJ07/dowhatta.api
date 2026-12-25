@@ -41,7 +41,7 @@ namespace DoWhatta.API.Mcp
         IOptions<PlatformMcpOptions> options,
         IHttpClientFactory httpClients,
         Microsoft.AspNetCore.Http.IHttpContextAccessor http,
-        IDataProtectionProvider dataProtection,
+        ConfirmationGate gate,
         IServer server,
         ILogger<PlatformMcpService> logger)
     {
@@ -120,29 +120,25 @@ namespace DoWhatta.API.Mcp
 
             if (tool.Changes)
             {
-                var protector = dataProtection.CreateProtector("DoWhatta.Platform.Mcp.Confirmation.v1").ToTimeLimitedDataProtector();
-                var fingerprint = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
-                    $"{UserKey(user)}|{tool.Name}|{path}|{body!.ToJsonString()}")));
+                var signIn = UserKey(user);
+                var values = $"{path}|{body!.ToJsonString()}";
                 if (string.IsNullOrEmpty(token))
                 {
-                    var expires = DateTimeOffset.UtcNow.AddMinutes(Math.Max(1, _options.ConfirmationMinutes));
+                    var (issued, expires) = gate.Issue(signIn, tool.Name, values, TimeSpan.FromMinutes(Math.Max(1, _options.ConfirmationMinutes)));
                     return new McpCallOutcome(false, new JsonObject
                     {
                         ["status"] = "confirmation_required",
                         ["message"] = "NO DRAFT HAS BEEN CREATED YET. Tell the user what will be asked of the AI builder and ask if they want to go ahead. A draft changes nothing until a person approves it in Studio.",
                         ["action"] = $"{tool.Method} {path}",
                         ["values"] = body,
-                        ["confirmationToken"] = protector.Protect(fingerprint, expires),
+                        ["confirmationToken"] = issued,
                         ["expiresAtUtc"] = expires.UtcDateTime.ToString("O"),
-                        ["next"] = "Only after the user agrees, call create_draft again with exactly the same values and this confirmationToken."
+                        ["next"] = "Only after the user agrees, call create_draft again with exactly the same values and this confirmationToken. The token works once."
                     }.ToJsonString());
                 }
-                try
-                {
-                    if (!string.Equals(protector.Unprotect(token), fingerprint, StringComparison.Ordinal))
-                        return Error("The values changed since the preview. Preview again and ask the user to confirm.");
-                }
-                catch (CryptographicException) { return Error("The confirmation is expired or not valid. Preview again and ask the user to confirm."); }
+                // Spent here, before anything is sent: see ConfirmationGate.
+                var redeemed = gate.Redeem(token, signIn, tool.Name, values);
+                if (redeemed != ConfirmationResult.Ok) return Error(ConfirmationGate.Message(redeemed));
             }
 
             return await Send(user, tool, path, body, ct);
@@ -213,6 +209,8 @@ namespace DoWhatta.API.Mcp
             services.AddHttpContextAccessor();
             services.AddDataProtection();
             services.AddHttpClient(PlatformMcpService.HttpClientName, c => c.Timeout = TimeSpan.FromMinutes(3));   // the AI builder can take a minute
+            services.AddSingleton<IUsedConfirmations, InMemoryUsedConfirmations>();
+            services.AddSingleton<ConfirmationGate>();
             services.AddScoped<PlatformMcpService>();
             services.AddMcpServer(o => o.ServerInfo = new Implementation { Name = "dowhatta-platform", Version = "1.0.0" })
                 .WithHttpTransport()
