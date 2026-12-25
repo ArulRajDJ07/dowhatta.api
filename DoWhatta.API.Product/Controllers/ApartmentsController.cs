@@ -71,14 +71,33 @@ using Microsoft.AspNetCore.Authorization;
         [HttpPut("{id}")]
         public async Task<ActionResult<ApartmentsResponse>> Update(int id, [FromBody] AddApartmentsRequest request, CancellationToken ct)
         {
-            var current = await apartments.FindByIdAsync(id, ct);
-            if (await photos.Validate(User, request.Photos, current?.Photos, ct) is { } photoError)
+            var current = (await apartments.FindAllAsync(a => a.Id == id, ct)).FirstOrDefault();
+            if (current is null) return NotFound();
+            var caller = KonnetCaller.From(User);
+            if (!caller.IsAdmin)
+            {
+                if (!await IsMine(caller, id, ct))
+                    return Problem("Only the apartment's owner can change it.", statusCode: StatusCodes.Status403Forbidden, title: "Forbidden");
+                // The field that decides whose apartment it is stays as it is (the request has no FieldPartnerID).
+                request.ContactNumber = current.ContactNumber;
+            }
+            if (await photos.Validate(User, request.Photos, current.Photos, ct) is { } photoError)
                 return ValidationProblem(new ValidationProblemDetails(new Dictionary<string, string[]> { ["Photos"] = [photoError] }) { Status = 400 });
             request.Id = id;
             return await mediator.Send(new UpdateApartmentsCommand(request));
         }
 
         [HttpDelete("{id}")]
-        public async Task<long> Delete(long id) =>
-            await mediator.Send(new DeleteApartmentsCommand(id));
+        public async Task<ActionResult<long>> Delete(long id, CancellationToken ct)
+        {
+            if (!(await apartments.FindAllAsync(a => a.Id == id, ct)).Any()) return NotFound();
+            var caller = KonnetCaller.From(User);
+            if (!caller.IsAdmin && !await IsMine(caller, id, ct))
+                return Problem("Only the apartment's owner can delete it.", statusCode: StatusCodes.Status403Forbidden, title: "Forbidden");
+            return await mediator.Send(new DeleteApartmentsCommand(id), ct);
+        }
+
+        /// <summary>Whether the apartment is the caller's: added by them as a field partner, or with their number as contact number.</summary>
+        private async Task<bool> IsMine(KonnetCaller caller, long id, CancellationToken ct) =>
+            (await home.MyApartments(caller, ct)).Any(a => a.Id == id);
     }

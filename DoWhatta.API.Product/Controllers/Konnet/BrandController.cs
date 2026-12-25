@@ -39,6 +39,14 @@ namespace DoWhatta.API.Product.Controllers.Konnet
         {
             var current = (await brands.FindAllAsync(b => b.Id == id, ct)).FirstOrDefault();
             if (current is null) return NotFound();
+            var caller = KonnetCaller.From(User);
+            if (!caller.IsAdmin)
+            {
+                // Only the brand itself (found by its phone number) may change it, and not the fields that decide who owns it.
+                if (!caller.IsMine(current.Phone))
+                    return Problem("Only the brand itself can change its details.", statusCode: StatusCodes.Status403Forbidden, title: "Forbidden");
+                request.Phone = current.Phone;
+            }
             request.Id = id;
             request.Status = current.Status;
             return await mediator.Send(new UpdateBrandCommand(request), ct);
