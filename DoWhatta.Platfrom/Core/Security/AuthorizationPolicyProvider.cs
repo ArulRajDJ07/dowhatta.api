@@ -6,9 +6,12 @@ using System.Threading.Tasks;
 
 namespace DoWhatta.Platform.Core.Security
 {
-    public class AuthorizationPolicyProvider(IOptions<ApplicationSettings> options) : IAuthorizationPolicyProvider
+    public class AuthorizationPolicyProvider(IOptions<ApplicationSettings> options, IOptions<AuthorizationOptions> authorizationOptions) : IAuthorizationPolicyProvider
     {
         private readonly AuthenticationType _authenticationMode = options.Value.AuthenticationMode;
+        // Policies registered with AddAuthorization / AddAuthorizationBuilder (for example "StudioBuilder") live in AuthorizationOptions.
+        // This provider replaces the default one, so without this fallback it never finds them and every endpoint that names one answers 500.
+        private readonly DefaultAuthorizationPolicyProvider _registered = new(authorizationOptions);
 
         public Task<AuthorizationPolicy> GetDefaultPolicyAsync()
         {
@@ -27,7 +30,7 @@ namespace DoWhatta.Platform.Core.Security
                 return Task.FromResult<AuthorizationPolicy?>(CreateAuthorizationPolicy(authenticationType));
             }
 
-            return Task.FromResult<AuthorizationPolicy?>(null);
+            return _registered.GetPolicyAsync(policyName);
         }
 
         private AuthorizationPolicy CreateAuthorizationPolicy(AuthenticationType authenticationType)
