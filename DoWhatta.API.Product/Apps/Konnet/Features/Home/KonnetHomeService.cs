@@ -89,7 +89,8 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
         IApartmentAvailabilityRepository availability,
         IBookingRepository bookings,
         IBrandRepository brands,
-        IEventRepository events) : IKonnetHomeService, IscopedService
+        IEventRepository events,
+        IConfiguration? config = null) : IKonnetHomeService, IscopedService
     {
         public const string Completed = "Completed";
         public const string Pending = "Pending";
@@ -230,12 +231,13 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
             var apartmentNames = allApartments.ToDictionary(a => a.Id, a => a.ApartmentName);
             var brandNames = allBrands.ToDictionary(b => b.Id, b => b.BrandName);
             var eventNames = (await events.FindAllAsync(ct)).ToDictionary(e => e.Id, e => e.EventName);
+            var today = DoWhatta.API.Product.Apps.Konnet.Features.Bookings.BookingClock.Today(config?[DoWhatta.API.Product.Apps.Konnet.Features.Bookings.BookingClock.Setting]);
             return list.OrderByDescending(b => b.BookingDate).ThenByDescending(b => b.Id)
                 .Select(b => new HomeBooking(b.Id, b.BookingDate, b.TimeSlot, b.Status, b.Amount,
                     b.ApartmentId, apartmentNames.GetValueOrDefault(b.ApartmentId),
                     b.BrandId, brandNames.GetValueOrDefault(b.BrandId),
                     b.EventId, eventNames.GetValueOrDefault(b.EventId),
-                    CanCancel: myBrandIds.Contains(b.BrandId) && !string.Equals(b.Status, "Cancelled", StringComparison.OrdinalIgnoreCase)))
+                    CanCancel: myBrandIds.Contains(b.BrandId) && !string.Equals(b.Status, "Cancelled", StringComparison.OrdinalIgnoreCase) && b.BookingDate.Date >= today))
                 .ToList();
         }
 

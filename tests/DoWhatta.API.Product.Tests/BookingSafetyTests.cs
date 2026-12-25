@@ -236,5 +236,26 @@ namespace DoWhatta.API.Product.Tests
             Assert.Equal("Cancelled", rows[0].Status);
             Assert.IsType<NotFoundResult>((await admin.Cancel(99, default)).Result);
         }
+
+        [Fact]
+        public async Task A_booking_whose_date_has_passed_cannot_be_cancelled_by_the_brand_but_Admin_may()
+        {
+            var old = Row(1, "Confirmed"); old.BookingDate = DateTime.UtcNow.Date.AddDays(-2);
+            var rows = new List<Booking> { old };
+            var (brand, _) = Make("9990000001", "BrandPartner", rows);
+            Assert.Equal(409, Assert.IsAssignableFrom<ObjectResult>((await brand.Cancel(1, default)).Result).StatusCode);
+            Assert.Equal("Confirmed", rows[0].Status);
+            var (admin, _) = Make("9990000003", "Admin", rows);
+            Assert.Null((await admin.Cancel(1, default)).Result);
+        }
+
+        [Fact]
+        public void Today_follows_the_configured_zone_and_falls_back_to_utc()
+        {
+            var lateUtc = new DateTime(2026, 12, 24, 20, 0, 0, DateTimeKind.Utc);          // 01:30 on the 25th in India
+            Assert.Equal(new DateTime(2026, 12, 25), DoWhatta.API.Product.Apps.Konnet.Features.Bookings.BookingClock.Today("Asia/Kolkata", lateUtc));
+            Assert.Equal(new DateTime(2026, 12, 24), DoWhatta.API.Product.Apps.Konnet.Features.Bookings.BookingClock.Today(null, lateUtc));
+            Assert.Equal(new DateTime(2026, 12, 24), DoWhatta.API.Product.Apps.Konnet.Features.Bookings.BookingClock.Today("No/Such_Zone", lateUtc));
+        }
     }
 }

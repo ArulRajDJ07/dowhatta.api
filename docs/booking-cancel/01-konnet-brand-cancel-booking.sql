@@ -3,7 +3,7 @@
    database: review it, run it on dev, then republish Konnet.
 
    Needs the API change that adds POST api/product/booking/{id}/cancel and the "canCancel" field on GET booking/mine.
-   The button is hidden when canCancel is false, i.e. for a booking that is already Cancelled and for rows that are not the
+   The button is hidden when canCancel is false, i.e. for a booking that is already Cancelled or whose date has passed (in the Booking:TimeZone setting, Asia/Kolkata) and for rows that are not the
    caller's brand's (an apartment partner's rows). The server checks the same rule, so a hidden button is not the only guard.
    The section's existing WorkflowJson (OnLoad booking/mine, any row tap) is kept; only "rowActions" is added or replaced. */
 SET XACT_ABORT ON;
