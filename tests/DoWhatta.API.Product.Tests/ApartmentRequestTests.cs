@@ -26,6 +26,18 @@ namespace DoWhatta.API.Product.Tests
         }
 
         [Fact]
+        public void Multi_choice_fields_posted_as_a_list_are_stored_as_one_text()
+        {
+            var request = JsonSerializer.Deserialize<AddApartmentsRequest>(
+                "{\"apartmentName\":\"A\",\"address\":\"B\",\"supportedEventTypes\":[\"Product Sampling\",\"Stall / Booth\"],\"allowedPromotions\":[],\"availableAmenities\":\"Gym\"}", Web)!;
+            Assert.Equal("Product Sampling, Stall / Booth", request.SupportedEventTypes);
+            Assert.Null(request.AllowedPromotions);
+            Assert.Equal("Gym", request.AvailableAmenities);
+            Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<AddApartmentsRequest>("{\"supportedEventTypes\":[1]}", Web));
+            Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<AddApartmentsRequest>("{\"supportedEventTypes\":5}", Web));
+        }
+
+        [Fact]
         public void Numbers_given_as_numbers_or_text_are_kept_and_junk_still_fails()
         {
             var ok = JsonSerializer.Deserialize<AddApartmentsRequest>("{\"apartmentName\":\"A\",\"address\":\"B\",\"bookingCharges\":1500.5,\"bookingWindowDays\":\"30\",\"maxVisitorsAllowed\":12}", Web)!;
