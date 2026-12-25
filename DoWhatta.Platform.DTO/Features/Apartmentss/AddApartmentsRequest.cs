@@ -27,10 +27,19 @@ namespace DoWhatta.Platform.DTO.Features.Apartmentss.Models
         public string? Email { get; set; }
 
 
+        [System.Text.Json.Serialization.JsonConverter(typeof(DoWhatta.Platform.DTO.Features.Apartmentss.TextOrListConverter))]
+
+
         public string? SupportedEventTypes { get; set; }
 
 
+        [System.Text.Json.Serialization.JsonConverter(typeof(DoWhatta.Platform.DTO.Features.Apartmentss.TextOrListConverter))]
+
+
         public string? AllowedPromotions { get; set; }
+
+
+        [System.Text.Json.Serialization.JsonConverter(typeof(DoWhatta.Platform.DTO.Features.Apartmentss.TextOrListConverter))]
 
 
         public string? AvailableAmenities { get; set; }

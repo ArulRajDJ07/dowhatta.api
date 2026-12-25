@@ -16,6 +16,7 @@ namespace DoWhatta.Platform.DTO.Features.PromotionPosts.Models
         [MaxLength(256)]
         public string? TargetLocation { get; set; }
         [MaxLength(200)]
+        [System.Text.Json.Serialization.JsonConverter(typeof(DoWhatta.Platform.DTO.Features.Apartmentss.TextOrListConverter))]
         public string? VenueTypes { get; set; }
         public decimal? BudgetMin { get; set; }
         public decimal? BudgetMax { get; set; }
