@@ -14,7 +14,7 @@ namespace DoWhatta.API.Controllers
 {
     [Route("api/platform/[controller]")]
     [ApiController]
-    [Authorize]
+    [Authorize(Policy = DoWhatta.API.Security.StudioBuilderPolicy.Name)]
     public class ProductController(IMediator mediator) : ControllerBase
     {
         [HttpGet("GetAll")]

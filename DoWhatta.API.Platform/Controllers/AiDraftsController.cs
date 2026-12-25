@@ -13,7 +13,7 @@ namespace DoWhatta.API.Controllers
     /// </summary>
     [Route("api/studio/products/{productId:int}/drafts")]
     [ApiController]
-    [Authorize]
+    [Authorize(Policy = DoWhatta.API.Security.StudioBuilderPolicy.Name)]
     public class AiDraftsController(IAiDraftService service) : ControllerBase
     {
         /// <summary>Drafts of the product, newest first, without their items.</summary>

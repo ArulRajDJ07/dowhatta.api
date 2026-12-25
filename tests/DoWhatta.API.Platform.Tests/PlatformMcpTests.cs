@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Text.Encodings.Web;
 using System.Text.Json.Nodes;
 using DoWhatta.API.Mcp;
+using DoWhatta.API.Security;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -28,7 +29,13 @@ namespace DoWhatta.API.Platform.Tests
             {
                 var h = Request.Headers.Authorization.ToString();
                 if (!h.StartsWith("Bearer ")) return Task.FromResult(AuthenticateResult.NoResult());
-                var id = new ClaimsIdentity(new[] { new Claim("sub", h["Bearer ".Length..]) }, "Test");
+                var token = h["Bearer ".Length..];
+                // "partner-..." tokens are app users; everyone else is a Studio builder.
+                // "admin-<id>" is a Konnet Admin with that user id: a builder only when the id is listed in Studio:BuilderUserIds.
+                var role = token.StartsWith("partner") ? "FieldPartner" : token.StartsWith("admin-") ? "Admin" : "StudioBuilder";
+                var claims = new List<Claim> { new("sub", token), new(ClaimTypes.Role, role) };
+                if (token.StartsWith("admin-")) claims.Add(new Claim(ClaimTypes.NameIdentifier, token["admin-".Length..]));
+                var id = new ClaimsIdentity(claims, "Test");
                 return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(id), "Test")));
             }
         }
@@ -39,7 +46,7 @@ namespace DoWhatta.API.Platform.Tests
             public List<(string Method, string PathAndQuery, string Auth, string Body)> Hits = new();
             public string Url = "";
 
-            public static async Task<Host> Start(bool enabled = true, string? allowedProduct = null)
+            public static async Task<Host> Start(bool enabled = true, string? allowedProduct = null, string? builderUserId = null)
             {
                 var host = new Host();
                 var b = WebApplication.CreateBuilder();
@@ -47,9 +54,11 @@ namespace DoWhatta.API.Platform.Tests
                 b.Logging.ClearProviders();
                 var settings = new Dictionary<string, string?> { ["Mcp:Enabled"] = enabled.ToString() };
                 if (allowedProduct is not null) settings["Mcp:AllowedProductIds:0"] = allowedProduct;
+                if (builderUserId is not null) settings["Studio:BuilderUserIds:0"] = builderUserId;
                 b.Configuration.AddInMemoryCollection(settings);
                 b.Services.AddAuthentication("Test").AddScheme<AuthenticationSchemeOptions, TestAuth>("Test", _ => { });
                 b.Services.AddAuthorization();
+                b.Services.AddStudioBuilderPolicy();
                 b.Services.AddPlatformMcp(b.Configuration);
                 var app = b.Build();
                 app.UseAuthentication();
@@ -100,6 +109,29 @@ namespace DoWhatta.API.Platform.Tests
                 Assert.Equal(System.Net.HttpStatusCode.NotFound, (await http.PostAsync(off.Url + "/mcp", new StringContent("{}", System.Text.Encoding.UTF8, "application/json"))).StatusCode);
             await using var on = await Host.Start();
             Assert.Equal(System.Net.HttpStatusCode.Unauthorized, (await http.PostAsync(on.Url + "/mcp", new StringContent("{}", System.Text.Encoding.UTF8, "application/json"))).StatusCode);
+        }
+
+        [Fact]
+        public async Task A_partner_token_cannot_use_the_endpoint()
+        {
+            await using var host = await Host.Start();
+            using var http = new HttpClient();
+            using var req = new HttpRequestMessage(HttpMethod.Post, host.Url + "/mcp") { Content = new StringContent("{}", System.Text.Encoding.UTF8, "application/json") };
+            req.Headers.TryAddWithoutValidation("Authorization", "Bearer partner-1");
+            Assert.Equal(System.Net.HttpStatusCode.Forbidden, (await http.SendAsync(req)).StatusCode);
+            Assert.Empty(host.Hits);
+        }
+
+        [Fact]
+        public async Task A_listed_Konnet_admin_can_use_the_endpoint_and_an_unlisted_one_cannot()
+        {
+            await using var host = await Host.Start(builderUserId: "5");
+            await using var listed = await host.Client("admin-5");
+            Assert.Equal(4, (await listed.ListToolsAsync()).Count);
+            using var http = new HttpClient();
+            using var req = new HttpRequestMessage(HttpMethod.Post, host.Url + "/mcp") { Content = new StringContent("{}", System.Text.Encoding.UTF8, "application/json") };
+            req.Headers.TryAddWithoutValidation("Authorization", "Bearer admin-6");
+            Assert.Equal(System.Net.HttpStatusCode.Forbidden, (await http.SendAsync(req)).StatusCode);
         }
 
         [Fact]
