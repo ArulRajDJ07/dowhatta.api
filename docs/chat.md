@@ -27,6 +27,8 @@ In `Product.WorkflowJson`, under the `app` key (it reaches the snapshot as `AppS
 } } }
 ```
 
+Konnet's setting is in `docs/konnet-chat/01-konnet-chat-assistant.sql` (undo: `02-...-revert.sql`); neither has been run. A publish is needed after it.
+
 No `chat` entry means no chat for that product. `roles` is optional (all roles when absent). `suggestions` can also be a plain list.
 
 ## Endpoints (`[Authorize]`)
