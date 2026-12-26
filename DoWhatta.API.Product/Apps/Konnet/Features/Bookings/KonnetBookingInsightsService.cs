@@ -9,7 +9,7 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Bookings
     /// <summary>A booking in the Admin list, with names in place of ids. Partner is the apartment's contact person (apartment partners have no table), FieldPartner the one who added the apartment.</summary>
     public sealed record AdminBookingRow(int Id, DateTime BookingDate, string TimeSlot, string Status, decimal Amount,
         int BrandId, string? BrandName, int ApartmentId, string? ApartmentName, string? City, string? Partner, string? FieldPartner,
-        int EventId, string? EventName);
+        int EventId, string? EventName, bool CanConfirm = false, bool CanDecline = false);
 
     /// <summary>One day of the heatmap: how many live (not cancelled) bookings fall on it.</summary>
     public sealed record HeatmapDay(string Date, int Day, int Bookings, decimal Amount, string Label);
@@ -20,7 +20,7 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Bookings
     /// <summary>One booking with names, and the forecast for its apartment. Forecast is an estimate (see <see cref="BookingForecast"/>).</summary>
     public sealed record BookingDetail(int Id, DateTime BookingDate, string TimeSlot, string Status, decimal Amount, string? CampaignNotes,
         int ApartmentId, string? ApartmentName, string? Address, string? City, string? ContactPerson, string? ContactNumber,
-        int BrandId, string? BrandName, int EventId, string? EventName, string? EventCategory, ForecastResult Forecast);
+        int BrandId, string? BrandName, int EventId, string? EventName, string? EventCategory, ForecastResult Forecast, bool CanConfirm = false, bool CanDecline = false);
 
     public interface IKonnetBookingInsightsService
     {
@@ -53,8 +53,11 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Bookings
         IApartmentsRepository apartments,
         IBrandRepository brands,
         IEventRepository events,
-        IFieldPartnerRepository fieldPartners) : IKonnetBookingInsightsService, IscopedService
+        IFieldPartnerRepository fieldPartners,
+        Microsoft.Extensions.Configuration.IConfiguration? config = null) : IKonnetBookingInsightsService, IscopedService
     {
+        private DateTime Today => BookingClock.Today(config?[BookingClock.Setting]);
+
         public const string Cancelled = "Cancelled";
         public const int MaxMonths = 6;
 
@@ -79,7 +82,8 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Bookings
                 return new AdminBookingRow(b.Id, b.BookingDate, b.TimeSlot, b.Status, b.Amount,
                     b.BrandId, brandNames.GetValueOrDefault(b.BrandId), b.ApartmentId, a?.ApartmentName, a?.City,
                     a?.ContactPerson, string.IsNullOrWhiteSpace(fieldPartner) ? null : fieldPartner,
-                    b.EventId, eventNames.GetValueOrDefault(b.EventId));
+                    b.EventId, eventNames.GetValueOrDefault(b.EventId),
+                    BookingResponseRules.CanConfirm(b.Status, b.BookingDate, Today), BookingResponseRules.CanDecline(b.Status));
             }).ToList();
         }
 
@@ -143,7 +147,8 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Bookings
             var ev = (await events.FindAllAsync(e => e.Id == booking.EventId, ct)).FirstOrDefault();
             return new BookingDetail(booking.Id, booking.BookingDate, booking.TimeSlot, booking.Status, booking.Amount, booking.CampaignNotes,
                 apartment.Id, apartment.ApartmentName, apartment.Address, apartment.City, apartment.ContactPerson, apartment.ContactNumber,
-                booking.BrandId, brand?.BrandName, booking.EventId, ev?.EventName, ev?.Category, await ForecastFor(scope!, today, ct));
+                booking.BrandId, brand?.BrandName, booking.EventId, ev?.EventName, ev?.Category, await ForecastFor(scope!, today, ct),
+                BookingResponseRules.CanConfirm(booking.Status, booking.BookingDate, Today), BookingResponseRules.CanDecline(booking.Status));
         }
 
         private async Task<ForecastResult> ForecastFor(List<Apartments> scope, DateTime today, CancellationToken ct)
