@@ -73,5 +73,39 @@ namespace DoWhatta.API.Product.Tests
 
             Assert.Equal(1, bus.Sent);
         }
+
+        [Theory]
+        [InlineData("15:00", "10:00")]
+        [InlineData("10:00", "10:00")]
+        public async Task A_task_that_ends_before_it_starts_is_refused(string start, string end)
+        {
+            var (c, bus) = Make("Admin");
+            var request = new AddPartnerTaskRequest { FieldPartnerId = 5, Title = "x", StartTime = TimeSpan.Parse(start), EndTime = TimeSpan.Parse(end) };
+
+            var created = await c.Create(request, default);
+            var updated = await c.Update(1, request, default);
+
+            Assert.Equal(400, Assert.IsAssignableFrom<ObjectResult>(created.Result).StatusCode);
+            Assert.Equal(400, Assert.IsAssignableFrom<ObjectResult>(updated.Result).StatusCode);
+            Assert.Equal(0, bus.Sent);
+        }
+
+        [Fact]
+        public async Task A_task_with_a_later_end_or_no_times_is_accepted()
+        {
+            var (c, bus) = Make("Admin");
+            await c.Create(new AddPartnerTaskRequest { FieldPartnerId = 5, Title = "x", StartTime = TimeSpan.Parse("10:00"), EndTime = TimeSpan.Parse("15:00") }, default);
+            await c.Create(new AddPartnerTaskRequest { FieldPartnerId = 5, Title = "x" }, default);
+
+            Assert.Equal(2, bus.Sent);
+        }
+
+        [Fact]
+        public void A_promotion_post_sent_without_a_status_is_Open()
+        {
+            Assert.Equal("Open", new DoWhatta.Platform.DTO.Features.PromotionPosts.Models.AddPromotionPostRequest().Status);
+            var parsed = System.Text.Json.JsonSerializer.Deserialize<DoWhatta.Platform.DTO.Features.PromotionPosts.Models.AddPromotionPostRequest>("{\"brandId\":1,\"title\":\"t\",\"description\":\"d\"}");
+            Assert.Equal("Open", parsed!.Status);
+        }
     }
 }
