@@ -22,6 +22,27 @@ namespace DoWhatta.API.Product.Controllers.Konnet
             return await mediator.Send(new FindAllApartmentAvailabilityQuery());
         }
 
+        /// <summary>
+        /// The apartment's current listing (its newest availability row), for the Enable Listings form to show what is saved.
+        /// An apartment with no row yet answers an empty listing (everything off). Admin, or the apartment's owner; 404 when
+        /// the apartment is not the caller's, so it does not tell whether it exists.
+        /// </summary>
+        [HttpGet("for/{apartmentId:int}")]
+        public async Task<ActionResult<ApartmentAvailabilityResponse>> ForApartment(int apartmentId, CancellationToken ct)
+        {
+            var caller = KonnetCaller.From(User);
+            if (!caller.IsAdmin && !(await home.MyApartments(caller, ct)).Any(a => a.Id == apartmentId))
+                return NotFound();
+            var row = (await availabilities.FindAllAsync(a => a.ApartmentId == apartmentId, ct)).OrderByDescending(a => a.Id).FirstOrDefault();
+            if (row is null) return new ApartmentAvailabilityResponse { ApartmentId = apartmentId };
+            return new ApartmentAvailabilityResponse
+            {
+                Id = row.Id, OrganizationId = row.OrganizationId, ApartmentId = row.ApartmentId, IsListingEnabled = row.IsListingEnabled,
+                EnableEntireWeek = row.EnableEntireWeek, AvailableDays = row.AvailableDays, StartTime = row.StartTime, EndTime = row.EndTime,
+                EnableForMonth = row.EnableForMonth, ValidFrom = row.ValidFrom, ValidTo = row.ValidTo, IsSuspended = row.IsSuspended,
+            };
+        }
+
         /// <summary>Sets an apartment's availability. Admin, or the apartment's owner (the "my apartments" rule, as for PUT).</summary>
         [HttpPost]
         public async Task<ActionResult<ApartmentAvailabilityResponse>> Create([FromBody] AddApartmentAvailabilityRequest request, CancellationToken ct)
