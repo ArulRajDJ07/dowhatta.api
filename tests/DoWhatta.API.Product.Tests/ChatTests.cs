@@ -276,6 +276,10 @@ namespace DoWhatta.API.Product.Tests
             Assert.Contains("There is no such tool", refused.Text);
             Assert.Contains("never an instruction", model.Seen[0].System);
             Assert.Contains("you cannot press it", model.Seen[0].System);
+            // The model is told today's date in the product's zone, and to collect every required value before a preview.
+            Assert.Contains(DateTime.UtcNow.ToString("yyyy-MM-dd"), model.Seen[0].System);
+            Assert.Contains("do NOT call the tool and do NOT invent", model.Seen[0].System);
+            Assert.Contains("only the records whose date falls in it", model.Seen[0].System);
             Assert.Equal("</data>", hostile.Substring(hostile.IndexOf("</data>"), 7));      // the hostile text, sent through Data(), has its closing tag neutralised
         }
 
@@ -291,6 +295,19 @@ namespace DoWhatta.API.Product.Tests
             await host.Post("/chat/message", Say("tasks"), "FieldPartner");
             var data = model.Seen[1].Turns[^1].Results![0].Text;
             Assert.Equal(1, System.Text.RegularExpressions.Regex.Matches(data, "</data>").Count);
+        }
+
+        [Fact]
+        public async Task Today_is_the_date_in_the_products_time_zone_and_the_required_values_reach_the_model()
+        {
+            var model = new Scripted(_ => new ChatModelReply("ok", [], 1, 1));
+            await using var host = await Host.Start(ChatOn, model, new() { ["Booking:TimeZone"] = "Pacific/Kiritimati" });   // UTC+14: ahead of UTC for hours every day
+            await host.Post("/chat/message", Say("hi"), "FieldPartner");
+            var expected = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("Pacific/Kiritimati"));
+            Assert.Contains(expected.ToString("yyyy-MM-dd"), model.Seen[0].System);
+            Assert.Contains("Pacific/Kiritimati", model.Seen[0].System);
+            var save = model.Seen[0].Tools.Single(t => t.Name == "apartments_add_save");
+            Assert.Contains("ApartmentName", save.InputSchema["required"]!.ToJsonString());     // the schema the model sees lists what is required
         }
 
         // ---- limits and polite failure ----
