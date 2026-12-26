@@ -44,7 +44,7 @@ namespace DoWhatta.API.Product.Guard
 
                 if (string.IsNullOrWhiteSpace(text))
                 {
-                    if (f.IsRequired) Add(key, $"Enter {label.ToLowerInvariant()}");
+                    if (f.IsRequired) Add(key, RequiredMessage(f.FieldType, label));
                     continue;
                 }
 
@@ -81,6 +81,23 @@ namespace DoWhatta.API.Product.Guard
                 if (Flag(rules, "phone") && !Phone.IsMatch(text)) Add(key, "Enter a valid phone number");
             }
             return errors;
+        }
+
+        private static readonly string[] LeadingVerbs = { "select ", "choose ", "enter ", "upload ", "pick " };
+        private static readonly HashSet<string> ChoiceTypes = new(StringComparer.OrdinalIgnoreCase)
+            { "RadioButton", "DropDown", "Select", "MultiSelect", "ComboBox", "Dropdown" };
+
+        /// <summary>"Enter title", "Select vehicle", "Upload photo": the verb fits the field and a label that already starts with one isn't doubled.</summary>
+        private static string RequiredMessage(string? fieldType, string label)
+        {
+            var name = label.Trim();
+            var lower = name.ToLowerInvariant();
+            var verb = fieldType is not null && ChoiceTypes.Contains(fieldType) ? "Select"
+                     : fieldType is not null && fieldType.Contains("Upload", StringComparison.OrdinalIgnoreCase) ? "Upload"
+                     : "Enter";
+            var lead = LeadingVerbs.FirstOrDefault(v => lower.StartsWith(v, StringComparison.Ordinal));
+            if (lead is not null) { verb = char.ToUpperInvariant(lead[0]) + lead[1..^1]; lower = lower[lead.Length..]; }
+            return $"{verb} {lower}";
         }
 
         private static bool SafeNoMatch(string pattern, string text)

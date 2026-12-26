@@ -99,8 +99,10 @@ namespace DoWhatta.API.Product.Guard
                 return;
             }
 
-            // Validation: against the first allowed save page that has fields; row actions carry none.
-            var save = allowed.FirstOrDefault(m => m.IsSave && m.Fields.Count > 0);
+            // Validation: against the allowed save page that the body belongs to; row actions carry none.
+            // Several pages can save to one endpoint (sign-up steps that each PATCH the same record), so the page is
+            // the one whose fields the body names the most, not simply the first.
+            var save = PickSavePage(allowed, body);
             if (save is not null && body is not null)
             {
                 var errors = FieldValidator.Validate(save.Fields, body)
@@ -115,6 +117,15 @@ namespace DoWhatta.API.Product.Guard
             }
 
             await next();
+        }
+
+        public static EndpointRule? PickSavePage(IEnumerable<EndpointRule> allowed, JsonObject? body)
+        {
+            var saves = allowed.Where(m => m.IsSave && m.Fields.Count > 0).ToList();
+            if (saves.Count < 2 || body is null) return saves.FirstOrDefault();
+            var keys = body.Select(kv => kv.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            // OrderByDescending is stable: on a tie (or no overlap) the first declared page stays.
+            return saves.OrderByDescending(m => m.Fields.Count(f => !string.IsNullOrWhiteSpace(f.EntityFieldName) && keys.Contains(f.EntityFieldName!))).First();
         }
 
         /// <summary>Saves need edit on the page, row actions view. A page with no role attached is open to every signed-in user.</summary>
