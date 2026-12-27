@@ -84,6 +84,16 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.FieldPartners
 
         private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
 
+        /// <summary>Vehicles whose rider must show a driving license (the sign-up vehicle cards say "Driving license required" for these only).</summary>
+        private static readonly string[] VehiclesNeedingLicense = ["Bike"];
+
+        /// <summary>The document fields of the sign-up Documents step.</summary>
+        private static readonly string[] DocumentFields = [nameof(FieldPartner.PanCard), nameof(FieldPartner.ProfilePhoto), nameof(FieldPartner.DrivingLicense)];
+
+        /// <summary>True when this vehicle needs a driving license. An empty or other vehicle does not.</summary>
+        public static bool NeedsDrivingLicense(string? vehicleType) =>
+            VehiclesNeedingLicense.Contains((vehicleType ?? "").Trim(), StringComparer.OrdinalIgnoreCase);
+
         public async Task<FieldPartnerProfileResponse> Patch(int id, JsonElement changes, CancellationToken ct = default)
         {
             var partner = await repository.FindByIdAsync(id, ct) ?? throw new KeyNotFoundException($"Field partner {id} not found.");
@@ -165,11 +175,26 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.FieldPartners
                 Apply(partner, changes, lockMobile: true);
                 return ToResponse(await repository.AddAsync(partner, ct));
             }
+            var firstDocuments = string.IsNullOrWhiteSpace(partner.PanCard);
             Apply(partner, changes, lockMobile: true);
+            CheckLicense(partner, changes, firstDocuments);
             return ToResponse(await repository.UpdateAsync(partner, ct));
         }
 
         #region Helpers
+
+        /// <summary>
+        /// The Documents step (the first save that carries a document, before PanCard was ever stored) needs the driving
+        /// license when the partner's vehicle is one that needs it. Other saves, and partners who already submitted
+        /// their documents, are never held up by it.
+        /// </summary>
+        private static void CheckLicense(FieldPartner partner, JsonElement changes, bool firstDocuments)
+        {
+            if (!firstDocuments || changes.ValueKind != JsonValueKind.Object) return;
+            if (!changes.EnumerateObject().Any(f => DocumentFields.Contains(f.Name, StringComparer.OrdinalIgnoreCase))) return;
+            if (NeedsDrivingLicense(partner.VehicleType) && string.IsNullOrWhiteSpace(partner.DrivingLicense))
+                throw new ValidationException($"Driving license is required for a {partner.VehicleType.Trim()}.");
+        }
 
         private async Task<FieldPartner?> FindMine(string mobileNumber, CancellationToken ct)
         {
@@ -235,6 +260,8 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.FieldPartners
         private static List<string> Missing(FieldPartner partner) =>
             Patchable.Values
                 .Where(IsRequired)
+                // A partner whose vehicle needs no driving license is not "missing" one.
+                .Where(p => p.Name != nameof(FieldPartner.DrivingLicense) || NeedsDrivingLicense(partner.VehicleType))
                 .Where(p => p.GetValue(partner) switch
                 {
                     null => true,
