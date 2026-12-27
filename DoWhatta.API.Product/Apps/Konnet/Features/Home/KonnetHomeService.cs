@@ -1,3 +1,4 @@
+using DoWhatta.API.Product.Apps.Konnet.Features.Bookings;
 using DoWhatta.API.Product.Data.Konnet.Repositories.Interfaces;
 using DoWhatta.Platform.Core.DependencyInjection;
 using DoWhatta.Platform.Entities;
@@ -160,7 +161,10 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
             var ids = mine.Select(a => a.Id).ToHashSet();
             var upcoming = ids.Count == 0
                 ? new List<Booking>()
+                // Upcoming = still on: Pending (waiting for the partner) and Confirmed. A Cancelled booking (the brand cancelled,
+                // or the partner declined it, which ends as Cancelled) is not upcoming and adds nothing to the amount.
                 : (await bookings.FindAllAsync(b => ids.Contains(b.ApartmentId) && b.BookingDate >= day, ct))
+                    .Where(b => !BookingResponseRules.IsCancelled(b.Status))
                     .OrderBy(b => b.BookingDate).ThenBy(b => b.Id).ToList();
 
             var brandNames = (await brands.FindAllAsync(ct)).ToDictionary(b => b.Id, b => b.BrandName);
