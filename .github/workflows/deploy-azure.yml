@@ -1,0 +1,83 @@
+# Deploys the Platform API and the Product API to Azure App Service (Linux).
+# Manual only (Actions tab > Deploy to Azure > Run workflow), so merging this changes nothing in Azure.
+#
+# One-time setup (docs/azure-deploy.md): create the two web apps, a Microsoft Entra app with a federated
+# credential for this repo (OIDC, so no password or publish profile is stored in GitHub), and set these
+# repository variables (Settings > Secrets and variables > Actions > Variables). None of them is a secret:
+#   AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID, AZURE_PLATFORM_API_APP, AZURE_PRODUCT_API_APP
+# Database scripts and app settings (connection strings, keys) are NOT handled here; see docs/secrets.md.
+name: Deploy to Azure
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'What to deploy'
+        type: choice
+        options: [both, platform, product]
+        default: both
+
+permissions:
+  id-token: write   # OIDC sign-in to Azure
+  contents: read
+
+concurrency:
+  group: deploy-azure
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Test
+        run: |
+          dotnet test tests/DoWhatta.API.Platform.Tests -c Release
+          dotnet test tests/DoWhatta.API.Product.Tests -c Release
+
+  platform:
+    if: inputs.target == 'both' || inputs.target == 'platform'
+    needs: test
+    runs-on: ubuntu-latest
+    environment: azure-beta   # add required reviewers on this environment if you want an approval click
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Publish
+        run: dotnet publish DoWhatta.API.Platform -c Release -o out/platform
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ vars.AZURE_PLATFORM_API_APP }}
+          package: out/platform
+
+  product:
+    if: inputs.target == 'both' || inputs.target == 'product'
+    needs: test
+    runs-on: ubuntu-latest
+    environment: azure-beta
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Publish
+        run: dotnet publish DoWhatta.API.Product -c Release -o out/product
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ vars.AZURE_PRODUCT_API_APP }}
+          package: out/product
