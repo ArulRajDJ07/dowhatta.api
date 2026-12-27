@@ -27,6 +27,7 @@ namespace DoWhatta.API.Product.Controllers.Konnet
             // Only an Admin gives out tasks (the Add Task page is Admin's). A field partner moves their own task on with PATCH {id}/status.
             if (!KonnetCaller.From(User).IsAdmin)
                 return Problem("Only an Admin can add a task.", statusCode: StatusCodes.Status403Forbidden, title: "Forbidden");
+            if (EndsBeforeStart(request) is { } badTimes) return badTimes;
             if (await NotApproved(request.FieldPartnerId, ct) is { } refused) return refused;
             return await mediator.Send(new AddPartnerTaskCommand(request), ct);
         }
@@ -37,9 +38,19 @@ namespace DoWhatta.API.Product.Controllers.Konnet
             // Only an Admin rewrites or reassigns a task. A field partner moves their own task on with PATCH {id}/status.
             if (!KonnetCaller.From(User).IsAdmin)
                 return Problem("Only an Admin can change a task.", statusCode: StatusCodes.Status403Forbidden, title: "Forbidden");
+            if (EndsBeforeStart(request) is { } badTimes) return badTimes;
             if (await NotApproved(request.FieldPartnerId, ct) is { } refused) return refused;
             request.Id = id;
             return await mediator.Send(new UpdatePartnerTaskCommand(request), ct);
+        }
+
+        /// <summary>The end of a task must be after its start (when both are given).</summary>
+        private ActionResult? EndsBeforeStart(AddPartnerTaskRequest request)
+        {
+            if (request.StartTime is not { } start || request.EndTime is not { } end || end > start) return null;
+            return ValidationProblem(new ValidationProblemDetails(new Dictionary<string, string[]>
+                { [nameof(AddPartnerTaskRequest.EndTime)] = ["End time must be after the start time"] })
+                { Status = StatusCodes.Status400BadRequest, Title = "One or more validation errors occurred." });
         }
 
         /// <summary>A task can be given only to an approved field partner of this organization.</summary>

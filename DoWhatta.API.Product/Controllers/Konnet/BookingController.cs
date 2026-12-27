@@ -117,6 +117,55 @@ namespace DoWhatta.API.Product.Controllers.Konnet
         }
 
         /// <summary>
+        /// The apartment's own partner (or Admin, for any booking) accepts a Pending request: it becomes Confirmed. Confirming a
+        /// Confirmed booking is a no-op; a Cancelled one, or one whose date has passed, is 409. 403 for anyone else, brands included.
+        /// </summary>
+        [HttpPost("{id:int}/confirm")]
+        public Task<ActionResult<BookingResponse>> Confirm(int id, CancellationToken ct) => Respond(id, confirm: true, ct);
+
+        /// <summary>
+        /// The apartment's own partner (or Admin) turns a Pending request down: it becomes Cancelled, which frees the slot, with
+        /// no cancellation charge. Declining a Cancelled booking is a no-op; a Confirmed one is 409 (it was already accepted).
+        /// 403 for anyone else, brands included.
+        /// </summary>
+        [HttpPost("{id:int}/decline")]
+        public Task<ActionResult<BookingResponse>> Decline(int id, CancellationToken ct) => Respond(id, confirm: false, ct);
+
+        private async Task<ActionResult<BookingResponse>> Respond(int id, bool confirm, CancellationToken ct)
+        {
+            var booking = (await bookings.FindAllAsync(b => b.Id == id, ct)).FirstOrDefault();
+            if (booking is null) return NotFound();
+
+            var caller = KonnetCaller.From(User);
+            if (!caller.IsAdmin)
+            {
+                var apartment = (await apartments.FindAllAsync(a => a.Id == booking.ApartmentId && !a.IsDeleted, ct)).FirstOrDefault();
+                if (!caller.Is(KonnetCaller.ApartmentPartner) || apartment is null || !caller.IsMine(apartment.ContactNumber))
+                    return Forbid403("Only an admin or the apartment's own partner can confirm or decline a booking.");
+            }
+
+            if (confirm)
+            {
+                if (BookingResponseRules.IsConfirmed(booking.Status)) return mapper.Map<BookingResponse>(booking);
+                if (BookingResponseRules.IsCancelled(booking.Status)) return Conflict409("This booking was cancelled, so it cannot be confirmed.");
+                if (!BookingResponseRules.CanConfirm(booking.Status, booking.BookingDate, BookingClock.Today(config?[BookingClock.Setting])))
+                    return Conflict409("This booking's date has passed, so it can no longer be confirmed. Decline it instead.");
+                booking.Status = "Confirmed";
+            }
+            else
+            {
+                if (BookingResponseRules.IsCancelled(booking.Status)) return mapper.Map<BookingResponse>(booking);
+                if (!BookingResponseRules.CanDecline(booking.Status)) return Conflict409("This booking is already confirmed, so it cannot be declined here.");
+                booking.Status = Cancelled;
+                booking.CancellationCharge = 0m;
+            }
+            return mapper.Map<BookingResponse>(await bookings.UpdateAsync(booking, ct));
+        }
+
+        private ObjectResult Conflict409(string message) =>
+            Problem(message, statusCode: StatusCodes.Status409Conflict, title: "Conflict");
+
+        /// <summary>
         /// A brand cancels its own booking, whether it is Pending or already accepted (Confirmed), until its date has passed (409 after); nothing else about the
         /// booking can change here. Admin may cancel any booking. Cancelling a cancelled booking is a no-op. A booking records
         /// no payment today and the API cannot collect or refund money, so a late-cancellation charge (see <see cref="CancellationPolicy"/>) is only recorded on the booking, never collected.

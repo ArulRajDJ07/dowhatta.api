@@ -119,6 +119,29 @@ namespace DoWhatta.API.Product.Tests
         }
 
         [Fact]
+        public async Task A_listing_is_read_by_the_owner_or_admin_only()
+        {
+            var (owner, _) = Avail("ApartmentPartner", 7);
+            var row = (await owner.ForApartment(7, default)).Value!;
+            Assert.Equal(1, row.Id);
+            Assert.True(row.IsSuspended);
+
+            var (stranger, _) = Avail("ApartmentPartner", 8);
+            Assert.IsType<NotFoundResult>((await stranger.ForApartment(7, default)).Result);
+
+            var (admin, _) = Avail("Admin");
+            Assert.Equal(1, (await admin.ForApartment(7, default)).Value!.Id);
+        }
+
+        [Fact]
+        public async Task An_apartment_with_no_listing_yet_reads_as_everything_off()
+        {
+            var (admin, _) = Avail("Admin");
+            var empty = (await admin.ForApartment(9, default)).Value!;
+            Assert.Equal((0, 9, false, false), (empty.Id, empty.ApartmentId, empty.IsListingEnabled, empty.EnableEntireWeek));
+        }
+
+        [Fact]
         public async Task Availability_of_an_apartment_that_is_not_yours_cannot_be_changed()
         {
             var (c, bus) = Avail("ApartmentPartner", 8);

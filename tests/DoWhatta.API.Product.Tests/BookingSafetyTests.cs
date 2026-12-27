@@ -82,6 +82,84 @@ namespace DoWhatta.API.Product.Tests
             return (c, bookings);
         }
 
+        // ---- Confirm and decline: the apartment's own partner, or Admin ----
+        private static Booking Pend(string status = "Pending", int daysAhead = 3) =>
+            new() { Id = 1, ApartmentId = 5, BrandId = 1, EventId = 7, BookingDate = DateTime.UtcNow.Date.AddDays(daysAhead), TimeSlot = "10:00-12:00", Amount = 2500, Status = status };
+
+        [Theory]
+        [InlineData("9990000002", "ApartmentPartner")]
+        [InlineData("9990000050", "Admin")]
+        public async Task The_apartments_partner_and_admin_can_confirm_a_pending_booking(string mobile, string role)
+        {
+            var rows = new List<Booking> { Pend() };
+            var (c, _) = Make(mobile, role, rows);
+            Assert.Equal("Confirmed", (await c.Confirm(1, default)).Value!.Status);
+            Assert.Equal("Confirmed", rows[0].Status);
+            Assert.Equal("Confirmed", (await c.Confirm(1, default)).Value!.Status);   // again: no-op
+        }
+
+        [Theory]
+        [InlineData("9990000001", "BrandPartner")]      // the brand that asked
+        [InlineData("9990000003", "ApartmentPartner")]  // another apartment's partner
+        [InlineData("9990000002", "FieldPartner")]      // right number, wrong role
+        public async Task Nobody_else_can_confirm_or_decline(string mobile, string role)
+        {
+            var rows = new List<Booking> { Pend() };
+            var (c, _) = Make(mobile, role, rows);
+            Assert.Equal(403, Assert.IsAssignableFrom<ObjectResult>((await c.Confirm(1, default)).Result).StatusCode);
+            Assert.Equal(403, Assert.IsAssignableFrom<ObjectResult>((await c.Decline(1, default)).Result).StatusCode);
+            Assert.Equal("Pending", rows[0].Status);
+        }
+
+        [Fact]
+        public async Task Declining_cancels_without_a_charge_and_frees_the_slot()
+        {
+            var rows = new List<Booking> { Pend() };
+            var (c, _) = Make("9990000002", "ApartmentPartner", rows);
+            Assert.Equal("Cancelled", (await c.Decline(1, default)).Value!.Status);
+            Assert.Equal(0m, rows[0].CancellationCharge);
+            Assert.Equal("Cancelled", (await c.Decline(1, default)).Value!.Status);   // again: no-op
+            var (brand, _) = Make("9990000001", "BrandPartner", rows);
+            Assert.NotNull((await brand.Create(Req(rows[0].BookingDate), default)).Value);   // the slot is free again
+        }
+
+        [Fact]
+        public async Task A_confirmed_booking_cannot_be_declined_and_a_cancelled_one_cannot_be_confirmed()
+        {
+            var confirmed = new List<Booking> { Pend("Confirmed") };
+            var (c1, _) = Make("9990000002", "ApartmentPartner", confirmed);
+            Assert.Equal(409, Assert.IsAssignableFrom<ObjectResult>((await c1.Decline(1, default)).Result).StatusCode);
+            Assert.Equal("Confirmed", confirmed[0].Status);
+
+            var cancelled = new List<Booking> { Pend("Cancelled") };
+            var (c2, _) = Make("9990000002", "ApartmentPartner", cancelled);
+            Assert.Equal(409, Assert.IsAssignableFrom<ObjectResult>((await c2.Confirm(1, default)).Result).StatusCode);
+            Assert.Equal("Cancelled", cancelled[0].Status);
+        }
+
+        [Fact]
+        public async Task A_past_request_can_be_declined_but_not_confirmed_and_a_missing_one_is_404()
+        {
+            var rows = new List<Booking> { Pend(daysAhead: -2) };
+            var (c, _) = Make("9990000002", "ApartmentPartner", rows);
+            Assert.Equal(409, Assert.IsAssignableFrom<ObjectResult>((await c.Confirm(1, default)).Result).StatusCode);
+            Assert.Equal("Pending", rows[0].Status);
+            Assert.Equal("Cancelled", (await c.Decline(1, default)).Value!.Status);
+            Assert.IsType<NotFoundResult>((await c.Confirm(99, default)).Result);
+        }
+
+        [Fact]
+        public void The_buttons_follow_the_same_rules_as_the_endpoints()
+        {
+            var today = new DateTime(2026, 12, 26);
+            Assert.True(BookingResponseRules.CanConfirm("Pending", today, today));
+            Assert.False(BookingResponseRules.CanConfirm("Pending", today.AddDays(-1), today));
+            Assert.False(BookingResponseRules.CanConfirm("Confirmed", today, today));
+            Assert.True(BookingResponseRules.CanDecline(" pending "));
+            Assert.False(BookingResponseRules.CanDecline("Confirmed"));
+            Assert.False(BookingResponseRules.CanDecline("Cancelled"));
+        }
+
         private static AddBookingRequest Req(DateTime? date = null, int apartment = 5, string slot = "10:00-12:00") => new()
         {
             BrandId = 2, ApartmentId = apartment, EventId = 7, BookingDate = date ?? Soon, TimeSlot = slot, Amount = 0, Status = "Confirmed",

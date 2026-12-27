@@ -26,7 +26,7 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
 
     public sealed record HomeBooking(int Id, DateTime BookingDate, string TimeSlot, string Status, decimal Amount,
         int ApartmentId, string? ApartmentName, int BrandId, string? BrandName, int EventId, string? EventName,
-        bool CanCancel = false, decimal CancelCharge = 0, string? CancelNote = null);
+        bool CanCancel = false, decimal CancelCharge = 0, string? CancelNote = null, bool CanConfirm = false, bool CanDecline = false);
 
     public sealed record ApartmentPartnerSummary(int Apartments, int Listed, int UpcomingBookings, int PendingBookings, decimal UpcomingAmount);
 
@@ -256,6 +256,7 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
             return list.OrderByDescending(b => b.BookingDate).ThenByDescending(b => b.Id)
                 .Select(b =>
                 {
+                    var mineAsPartner = caller.Is(KonnetCaller.ApartmentPartner) && myApartmentIds.Contains(b.ApartmentId);
                     var canCancel = myBrandIds.Contains(b.BrandId) && !string.Equals(b.Status, "Cancelled", StringComparison.OrdinalIgnoreCase) && b.BookingDate.Date >= today;
                     var charge = canCancel ? DoWhatta.API.Product.Apps.Konnet.Features.Bookings.CancellationPolicy.Charge(b.Amount, b.BookingDate, b.TimeSlot, policy, zone) : 0m;
                     return new HomeBooking(b.Id, b.BookingDate, b.TimeSlot, b.Status, b.Amount,
@@ -263,7 +264,9 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
                         b.BrandId, brandNames.GetValueOrDefault(b.BrandId),
                         b.EventId, eventNames.GetValueOrDefault(b.EventId),
                         CanCancel: canCancel, CancelCharge: charge,
-                        CancelNote: DoWhatta.API.Product.Apps.Konnet.Features.Bookings.CancellationPolicy.Note(charge, b.Amount, policy));
+                        CancelNote: DoWhatta.API.Product.Apps.Konnet.Features.Bookings.CancellationPolicy.Note(charge, b.Amount, policy),
+                        CanConfirm: mineAsPartner && DoWhatta.API.Product.Apps.Konnet.Features.Bookings.BookingResponseRules.CanConfirm(b.Status, b.BookingDate, today),
+                        CanDecline: mineAsPartner && DoWhatta.API.Product.Apps.Konnet.Features.Bookings.BookingResponseRules.CanDecline(b.Status));
                 })
                 .ToList();
         }
