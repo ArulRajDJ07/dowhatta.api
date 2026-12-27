@@ -37,6 +37,15 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
     /// </summary>
     public sealed record ApartmentPartnerHome(DateTime Date, ApartmentPartnerSummary Summary, List<HomeApartment> MyApartments, List<HomeBooking> UpcomingBookings);
 
+    /// <summary>
+    /// The brand partner's bookings that are still on, from today: Pending and Confirmed (a booking ended by the brand or declined
+    /// by the apartment is Cancelled and is not counted). UpcomingAmount adds both kinds.
+    /// </summary>
+    public sealed record BrandPartnerSummary(int UpcomingBookings, int Pending, int Confirmed, decimal UpcomingAmount);
+
+    /// <summary>The brand partner's home: the summary for the brands that have the caller's number as phone. All zero when there is none.</summary>
+    public sealed record BrandPartnerHome(DateTime Date, BrandPartnerSummary Summary);
+
     public sealed record PartnerLocation(int TaskId, int FieldPartnerId, string? FieldPartnerName, string Title, string Status, decimal Latitude, decimal Longitude);
 
     public sealed record AdminCounts(int FieldPartnerCount, int ApartmentCount, int ApartmentPartnerCount, int BrandPartnerCount, int PendingApprovals);
@@ -65,6 +74,7 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
         Task<FieldPartnerHome> FieldPartner(KonnetCaller caller, DateTime date, CancellationToken ct = default);
         Task<ApartmentPartnerHome> ApartmentPartner(KonnetCaller caller, DateTime date, CancellationToken ct = default);
         Task<AdminHome> Admin(DateTime date, CancellationToken ct = default);
+        Task<BrandPartnerHome> BrandPartner(KonnetCaller caller, DateTime date, CancellationToken ct = default);
 
         /// <summary>The caller's field partner record, by mobile number. Null when there is none.</summary>
         Task<FieldPartner?> FindFieldPartner(KonnetCaller caller, CancellationToken ct = default);
@@ -173,6 +183,23 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
                     b.ApartmentId, apartmentNames.GetValueOrDefault(b.ApartmentId),
                     b.BrandId, brandNames.GetValueOrDefault(b.BrandId),
                     b.EventId, eventNames.GetValueOrDefault(b.EventId))).ToList());
+        }
+
+        public async Task<BrandPartnerHome> BrandPartner(KonnetCaller caller, DateTime date, CancellationToken ct = default)
+        {
+            var day = date.Date;
+            var myBrandIds = caller.Mobile is null
+                ? new HashSet<int>()
+                : (await brands.FindAllAsync(ct)).Where(b => caller.IsMine(b.Phone)).Select(b => b.Id).ToHashSet();
+            var upcoming = myBrandIds.Count == 0
+                ? new List<Booking>()
+                : (await bookings.FindAllAsync(b => myBrandIds.Contains(b.BrandId) && b.BookingDate >= day, ct))
+                    .Where(b => !DoWhatta.API.Product.Apps.Konnet.Features.Bookings.BookingResponseRules.IsCancelled(b.Status)).ToList();
+            return new BrandPartnerHome(day, new BrandPartnerSummary(
+                upcoming.Count,
+                upcoming.Count(b => DoWhatta.API.Product.Apps.Konnet.Features.Bookings.BookingResponseRules.IsPending(b.Status)),
+                upcoming.Count(b => DoWhatta.API.Product.Apps.Konnet.Features.Bookings.BookingResponseRules.IsConfirmed(b.Status)),
+                upcoming.Sum(b => b.Amount)));
         }
 
         public async Task<AdminHome> Admin(DateTime date, CancellationToken ct = default)
