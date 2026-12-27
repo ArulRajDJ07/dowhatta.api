@@ -47,7 +47,6 @@ IF NOT EXISTS (SELECT 1 FROM dbo.PageField WHERE PageSectionId = @Amount AND Ent
   INSERT dbo.PageField (PageSectionId, FieldName, FieldType, EntityFieldName, DisplayOrder, IsRequired, IsVisible, IsReadOnly, Row, Width, IsActive, IsDeleted, CreatedAt)
   VALUES (@Amount, N'Total', 41, N'UpcomingAmount', 1, 0, 1, 1, 1, 12, 1, 0, @Now);
 
-/* Roles: whoever may open brand/dashboard sees these sections (access is per page). */
 COMMIT;
 
 SELECT s.DisplayOrder, s.PageTitle, s.LayoutTemplate, s.IsVisible, JSON_VALUE(s.WorkflowJson, '$.section.cssClass') AS CssClass,
