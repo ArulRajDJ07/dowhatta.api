@@ -48,5 +48,35 @@ namespace DoWhatta.API.Product.Tests
             await Assert.ThrowsAsync<System.ComponentModel.DataAnnotations.ValidationException>(() =>
                 Service(rows).PatchMine("9990000011", JsonDocument.Parse("{\"MobileNumber\":\"1\"}").RootElement));
         }
+
+        private static JsonElement Body(string json) => JsonDocument.Parse(json).RootElement;
+
+        [Fact]
+        public async Task Documents_step_needs_the_driving_license_for_a_bike_only()
+        {
+            var rows = new List<FieldPartner> { new() { Id = 1, MobileNumber = "9990000011", VehicleType = "Bike" } };
+            var ex = await Assert.ThrowsAsync<System.ComponentModel.DataAnnotations.ValidationException>(() =>
+                Service(rows).PatchMine("9990000011", Body("{\"PanCard\":\"p\",\"ProfilePhoto\":\"f\",\"DrivingLicense\":null}")));
+            Assert.Contains("Driving license is required for a Bike", ex.Message);
+
+            await Service(rows).PatchMine("9990000011", Body("{\"PanCard\":\"p\",\"ProfilePhoto\":\"f\",\"DrivingLicense\":\"dl\"}"));
+            Assert.Equal("dl", rows[0].DrivingLicense);
+
+            var other = new List<FieldPartner> { new() { Id = 1, MobileNumber = "9990000012", VehicleType = "Electric Bike" } };
+            var saved = await Service(other).PatchMine("9990000012", Body("{\"PanCard\":\"p\",\"ProfilePhoto\":\"f\"}"));
+            Assert.DoesNotContain("DrivingLicense", saved.MissingFields);
+        }
+
+        [Fact]
+        public async Task Ordinary_profile_saves_and_partners_who_already_sent_documents_are_not_held_up()
+        {
+            var rows = new List<FieldPartner> { new() { Id = 1, MobileNumber = "9990000011", VehicleType = "Bike", PanCard = "old", ProfilePhoto = "old" } };
+            await Service(rows).PatchMine("9990000011", Body("{\"City\":\"Chennai\"}"));
+            await Service(rows).PatchMine("9990000011", Body("{\"ProfilePhoto\":\"new\"}"));
+            Assert.Equal("new", rows[0].ProfilePhoto);
+
+            var fresh = new List<FieldPartner> { new() { Id = 1, MobileNumber = "9990000013", VehicleType = "Bike" } };
+            await Service(fresh).PatchMine("9990000013", Body("{\"City\":\"Chennai\"}"));   // not a documents save
+        }
     }
 }

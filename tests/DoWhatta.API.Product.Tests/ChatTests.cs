@@ -264,7 +264,9 @@ namespace DoWhatta.API.Product.Tests
                     1 => new ChatModelReply("", [new ChatToolCall("c2", "admin_delete_everything", new JsonObject())], 1, 1),   // a tool that does not exist for this person
                     _ => new ChatModelReply("Done reading.", [], 1, 1)
                 });
-            await using var host = await Host.Start(ChatOn, model);
+            // The product's zone is pinned to UTC: the chat tells the model the date in that zone (appsettings says Asia/Kolkata),
+            // which is the next day from 18:30 UTC, so comparing with the UTC date failed for part of every day.
+            await using var host = await Host.Start(ChatOn, model, new() { ["Booking:TimeZone"] = "UTC" });
             host.App.Services.GetRequiredService<IApplicationContextSnapshotStore>();
             var reply = await host.Post("/chat/message", Say("my tasks"), "FieldPartner");
             Assert.Equal("ok", reply["status"]!.ToString());
