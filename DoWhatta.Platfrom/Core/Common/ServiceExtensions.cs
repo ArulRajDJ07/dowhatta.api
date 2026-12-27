@@ -122,16 +122,15 @@ namespace DoWhatta.Platform.Core.Common
 
         public  static WebApplication ConfigureApplication(this WebApplication app)
         {
-           //if(!app.Environment.IsProduction())
-           // {
-           //     app.UseSwagger();
-           //     app.UseSwaggerUI();
-           //     app.UseWhen(web => web.Request.Path.StartsWithSegments("/swagger"), appbuilder => appbuilder.UseMiddleware<HttpRequestLogger>());
-           // }
-
-            app.UseSwagger();
-            app.UseSwaggerUI();
-            app.UseWhen(web => web.Request.Path.StartsWithSegments("/swagger"), appbuilder => appbuilder.UseMiddleware<HttpRequestLogger>());
+            // Swagger UI at /swagger, OpenAPI JSON at /swagger/v1/swagger.json.
+            // Switch with "Swagger:Enabled" (env Swagger__Enabled). Default: on except in Production.
+            var swaggerEnabled = app.Configuration.GetValue<bool?>("Swagger:Enabled") ?? !app.Environment.IsProduction();
+            if (swaggerEnabled)
+            {
+                app.UseSwagger();
+                app.UseSwaggerUI();
+                app.UseWhen(web => web.Request.Path.StartsWithSegments("/swagger"), appbuilder => appbuilder.UseMiddleware<HttpRequestLogger>());
+            }
 
             var appConfigurationSection = app.Configuration.GetSection("AppSettings:AppConfigurations");
             if (!string.IsNullOrWhiteSpace(appConfigurationSection["ConnectionString"]))
