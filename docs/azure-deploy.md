@@ -14,4 +14,7 @@ See `docs/secrets.md` for the four required secrets and `AzureKeyVaultEndPoints`
 Actions > Deploy to Azure > Run workflow. It runs the tests, publishes and deploys. Variables it needs are listed at the top of `.github/workflows/deploy-azure.yml`.
 
 ## Before the address goes live
-Reset the SQL password, change the seeded test users' passwords (Admin first), new JWT and license signing keys, remove local/office IPs from the SQL firewall, and move uploads off local disk (or keep `Files:Root` under `/home` on App Service, which survives redeploys but is not backed up, as a stop-gap for a single instance).
+- SQL password: the owner decided to keep it for the beta. Keep it only in Key Vault or app settings. To limit the risk, set the SQL firewall to the apps' outbound IP addresses plus the owner's machine, and turn off "Allow Azure services" and any wide ranges.
+- Raise the seeded test users' passwords (Admin first) once more just before the address goes live.
+- New JWT and license signing keys.
+- Move uploads off local disk (or keep `Files:Root` under `/home` on App Service, which survives redeploys but is not backed up, as a stop-gap for a single instance).
