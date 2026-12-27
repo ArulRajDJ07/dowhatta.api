@@ -1,6 +1,6 @@
 # Azure beta deployment (Platform API, Product API, Konnet web)
 
-Region Central India, one Linux App Service plan (B1) with three web apps, Azure SQL, Key Vault, Blob storage. No Front Door.
+Same region as the database, one Linux App Service plan (B1) with three web apps, Azure SQL, Key Vault, Blob storage. No Front Door.
 
 ## App settings (each API; values in Key Vault, never in the repo)
 See `docs/secrets.md` for the four required secrets and `AzureKeyVaultEndPoints`. Also set on both APIs:
