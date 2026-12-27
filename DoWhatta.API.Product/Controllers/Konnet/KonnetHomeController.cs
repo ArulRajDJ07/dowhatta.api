@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace DoWhatta.API.Product.Controllers.Konnet
 {
     /// <summary>
-    /// Data for the Konnet role home pages (home/field-partner, home/apartment-partner) and the admin dashboard.
+    /// Data for the Konnet role home pages (home/field-partner, home/apartment-partner, brand/dashboard) and the admin dashboard.
     /// The pages name these URLs in their sections' WorkflowJson (OnLoad callApi). <c>date</c> is the app's local
     /// day (yyyy-MM-dd); it defaults to today in UTC.
     /// </summary>
@@ -30,6 +30,15 @@ namespace DoWhatta.API.Product.Controllers.Konnet
             var caller = KonnetCaller.From(User);
             if (caller.Mobile is null) return NoMobile();
             return await home.ApartmentPartner(caller, date ?? DateTime.UtcNow, ct);
+        }
+
+        /// <summary>The signed-in brand partner's summary: upcoming, pending and confirmed bookings and the upcoming amount, for the brands with their number as phone.</summary>
+        [HttpGet("brand-partner")]
+        public async Task<ActionResult<BrandPartnerHome>> BrandPartner([FromQuery] DateTime? date, CancellationToken ct)
+        {
+            var caller = KonnetCaller.From(User);
+            if (caller.Mobile is null) return NoMobile();
+            return await home.BrandPartner(caller, date ?? DateTime.UtcNow, ct);
         }
 
         /// <summary>Counts, today's task progress and today's task locations. Admin only.</summary>

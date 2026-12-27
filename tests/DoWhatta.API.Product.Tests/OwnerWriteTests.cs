@@ -59,6 +59,7 @@ namespace DoWhatta.API.Product.Tests
             public Task<FieldPartnerHome> FieldPartner(KonnetCaller c, DateTime d, CancellationToken ct = default) => throw new NotSupportedException();
             public Task<ApartmentPartnerHome> ApartmentPartner(KonnetCaller c, DateTime d, CancellationToken ct = default) => throw new NotSupportedException();
             public Task<AdminHome> Admin(DateTime d, CancellationToken ct = default) => throw new NotSupportedException();
+            public Task<BrandPartnerHome> BrandPartner(KonnetCaller c, DateTime d, CancellationToken ct = default) => throw new NotSupportedException();
             public Task<FieldPartner?> FindFieldPartner(KonnetCaller c, CancellationToken ct = default) => throw new NotSupportedException();
             public Task<List<HomeTask>> MyTasks(KonnetCaller c, CancellationToken ct = default) => throw new NotSupportedException();
             public Task<List<HomeTask>> MyTasksFor(int id, CancellationToken ct = default) => throw new NotSupportedException();
