@@ -18,3 +18,6 @@ Actions > Deploy to Azure > Run workflow. It runs the tests, publishes and deplo
 - Raise the seeded test users' passwords (Admin first) once more just before the address goes live.
 - New JWT and license signing keys.
 - Move uploads off local disk (or keep `Files:Root` under `/home` on App Service, which survives redeploys but is not backed up, as a stop-gap for a single instance).
+
+## Uploads in Blob storage
+Set `Files__BlobServiceUri=https://<account>.blob.core.windows.net` on the Product API (container `files` is created private on first upload; change with `Files__BlobContainer`). The app signs in with its managed identity: give it the role **Storage Blob Data Contributor** on the account, and turn off public blob access on the account. With no `Files__BlobServiceUri`, files stay on local disk under `Files:Root` as before (local runs, tests). Existing files on disk are not moved automatically.
