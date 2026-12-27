@@ -7,7 +7,7 @@
       bookings, Pending, Upcoming amount). Now four 2x2 stat tiles as on the Admin home (icon, label, the count drawn large,
       a tap opens the page it counts): My apartments -> apartments, Listed for booking -> availability,
       Upcoming bookings and Pending -> availability/bookings. The amount cannot be a tile note (the API sends 750.0 and a
-      note prints the number as it is), so it becomes its own small card under the tiles, drawn as a currency like before.
+      note prints the number as it is), so it becomes its own small card under the tiles, drawn as a currency like before (its label is "Total" so the heading is not repeated).
    2. Field Partner home: its sections get the Admin look (class "konnet-admin": tinted page, white cards), and
       "Today's progress" becomes the same plain card with the numbers and a thin bar that the Admin home uses for
       "Field partner activity" (class "konnet-activity"), in place of the dark ring. Its quick-action tiles are not changed.
@@ -44,8 +44,10 @@ DECLARE @Amount int = (SELECT TOP 1 Id FROM dbo.PageSection WHERE FeaturePageId 
 IF EXISTS (SELECT 1 FROM dbo.PageField WHERE PageSectionId = @Summary AND EntityFieldName = N'UpcomingAmount' AND IsDeleted = 0)
    AND NOT EXISTS (SELECT 1 FROM dbo.PageField WHERE PageSectionId = @Amount AND EntityFieldName = N'UpcomingAmount' AND IsDeleted = 0)
   INSERT dbo.PageField (PageSectionId, FieldName, FieldType, EntityFieldName, DisplayOrder, IsRequired, IsVisible, IsReadOnly, Row, Width, IsActive, IsDeleted, CreatedAt)
-  VALUES (@Amount, N'Upcoming amount', 41, N'UpcomingAmount', 1, 0, 1, 1, 1, 12, 1, 0, @Now);
+  VALUES (@Amount, N'Total', 41, N'UpcomingAmount', 1, 0, 1, 1, 1, 12, 1, 0, @Now);
 UPDATE dbo.PageField SET IsDeleted = 1, ModifiedAt = @Now WHERE PageSectionId = @Summary AND EntityFieldName = N'UpcomingAmount' AND IsDeleted = 0;
+-- A first version of this script labelled the field "Upcoming amount", which repeated the heading.
+UPDATE dbo.PageField SET FieldName = N'Total', ModifiedAt = @Now WHERE PageSectionId = @Amount AND EntityFieldName = N'UpcomingAmount' AND FieldName = N'Upcoming amount' AND IsDeleted = 0;
 
 /* 1b. Summary as Tiles. A tile: label, route (Value), icon (Placeholder), count as its note (Tooltip). */
 UPDATE dbo.PageSection SET LayoutTemplate = 7, WorkflowJson = @TilesFlow, ModifiedAt = @Now WHERE Id = @Summary AND (ISNULL(LayoutTemplate, 0) <> 7 OR WorkflowJson <> @TilesFlow);
