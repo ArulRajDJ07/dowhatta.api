@@ -354,7 +354,7 @@ namespace DoWhatta.API.Studio.AiBuilder
                 {
                     foreach (var sec in sections.EnumerateArray())
                     {
-                        if (Str(sec, "workflowJson") is not { Length: > 0 } wf || !wf.Contains("/api/product/konnet/partners", StringComparison.OrdinalIgnoreCase)) continue;
+                        if (Str(sec, "workflowJson") is not { Length: > 0 } wf || !wf.Contains("\"/api/product/konnet/partners\"", StringComparison.OrdinalIgnoreCase)) continue;
                         using var doc2 = JsonDocument.Parse(wf);
                         c.PartnerListSection = new ListSection(sec.GetProperty("id").GetInt32(), doc2.RootElement.Clone());
                         break;
