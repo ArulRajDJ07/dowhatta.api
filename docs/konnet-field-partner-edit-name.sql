@@ -39,7 +39,9 @@ IF NOT EXISTS (SELECT 1 FROM dbo.ProductNavigation WHERE ProductId = @ProductId 
 COMMIT;
 GO
 
-/* ---------- Undo (run by hand; switches off, deletes nothing) ----------
+/* ---------- Undo (run by hand; switches off, deletes only the role access row this script added) ----------
+   ProductRoleAccess has no IsDeleted column. If its row is left pointing at the switched-off page, publish stops with ROLE_PAGE_INVALID.
 UPDATE dbo.ProductNavigation SET IsDeleted = 1 WHERE Route = 'profile/edit' AND Platform = 3;
 UPDATE dbo.FeaturePage SET IsDeleted = 1 WHERE Slug = 'profile/edit';
+DELETE a FROM dbo.ProductRoleAccess a JOIN dbo.FeaturePage p ON p.Id = a.FeaturePageId WHERE p.Slug = 'profile/edit' AND p.IsDeleted = 1;
 */
