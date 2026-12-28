@@ -23,7 +23,7 @@ Item kinds: `AddFeature`, `AddPage`, `AddSection`, `AddField`, `AddMenuItem` (ty
 | `Model`, `Effort`, `MaxTokens`, `MaxModelCalls`, `MaxItems` | Existing settings; one chat turn can use up to `MaxModelCalls` model calls. |
 | `ChatMessagesPerHour` | Per person, default 60, in memory per instance (a cost guard). |
 
-`Provider=StandIn` plays one fixed conversation (add a Site Visits feature: who uses it, what a visit records, menu, roles) with no model, so Studio can be built and tried before the key is there. It is ignored in Production. It reads the product's real roles and menu categories, so its proposals go through the real checks.
+`Provider=StandIn` plays three fixed conversations with no model: Admin apartment changes (API PR 97), Admin sets a field partner type plus an apartment approval screen (API PR 96), and add a Site Visits feature. It is ignored in Production. It reads the product real roles, menu categories and existing list sections, so its proposals go through the real checks.
 
 ## Safety
 
@@ -35,3 +35,7 @@ Item kinds: `AddFeature`, `AddPage`, `AddSection`, `AddField`, `AddMenuItem` (ty
 ## Checked on a local copy (28 Dec 2026)
 
 Local SQL Server with the Konnet rebuild, Platform API with `Provider=StandIn`: the five-turn script, accept (19 rows: 1 feature, 2 pages, 3 sections, 9 fields, 2 menus under the existing Field Partner category, 2 role grants), then `POST api/studio/publishing/publish/1` gave snapshot version 1 with 11 features. Nothing outside the local database was touched.
+
+## Screens that read an API (no entity needed)
+
+A section whose workflow has `OnLoad` `callApi` with `bindAs":"list"` shows the API's response properties, not entity columns, so the planner does not warn that its entity or fields are unknown. The three stand-in examples are built this way (list section with layout template 8, `rowActions` for buttons, `body: {}` for POSTs that must send an empty JSON object). Changing an existing section's workflow means a `SetWorkflow` item with the whole new JSON; the stand-in keeps the existing events and only replaces `rowActions`.

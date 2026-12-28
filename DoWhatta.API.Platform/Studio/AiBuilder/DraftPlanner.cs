@@ -65,6 +65,18 @@ namespace DoWhatta.API.Studio.AiBuilder
             // Columns the draft asks for, so fields bound to them are not reported as unbound.
             var pendingColumns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var unknownEntities = new HashSet<string>(StringComparer.OrdinalIgnoreCase); // one DRAFT_ENTITY_UNKNOWN warning per entity
+            // A section that lists what an API returns (workflow OnLoad callApi with bindAs "list") shows response properties, not entity
+            // columns, so its fields are not checked against the code-builder entity. Existing sections by id, new ones by ref.
+            var viewSectionIds = work.Sections.Where(x => IsListView(x.WorkflowJson)).Select(x => x.Id).ToHashSet();
+            var viewSectionRefs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var i in active.Where(i => i.Kind == AiDraftItemKind.SetWorkflow))
+            {
+                if (TryRead<WorkflowProposal>(i, out var w, out _) && w is not null && w.Target?.Trim().ToLowerInvariant() == "section"
+                    && !string.IsNullOrWhiteSpace(w.Ref) && IsListView(w.WorkflowJson))
+                    viewSectionRefs.Add(w.Ref.Trim());
+                else if (w is not null && w.Target?.Trim().ToLowerInvariant() == "section" && w.Id is int wid && IsListView(w.WorkflowJson))
+                    viewSectionIds.Add(wid);
+            }
             foreach (var i in active.Where(i => i.Kind == AiDraftItemKind.AddEntityProperty))
             {
                 if (TryRead<EntityPropertyProposal>(i, out var p, out _) && p is not null)
@@ -189,8 +201,10 @@ namespace DoWhatta.API.Studio.AiBuilder
                         if (!IsJson(p.ValidationRulesJson, out bad)) Error("DRAFT_JSON_INVALID", $"ValidationRulesJson is not valid JSON: {bad}");
 
                         var section = work.Sections.First(s => s.Id == sectionId);
+                        var isView = !string.IsNullOrWhiteSpace(p.SectionRef) ? viewSectionRefs.Contains(p.SectionRef.Trim()) : viewSectionIds.Contains(sectionId.Value);
                         var entity = work.Entities.FirstOrDefault(e => string.Equals(e.EntityName, section.EntityName, StringComparison.OrdinalIgnoreCase));
-                        if (entity is null)
+                        if (isView) { }
+                        else if (entity is null)
                         {
                             if (unknownEntities.Add(section.EntityName ?? string.Empty))
                                 Warn("DRAFT_ENTITY_UNKNOWN", $"Section entity '{section.EntityName}' is not in the code builder, so its fields cannot be checked.");
@@ -378,6 +392,9 @@ namespace DoWhatta.API.Studio.AiBuilder
             plan.Warnings.AddRange(after.Warnings.Where(w => !knownWarnings.Contains(Key(w))).Select(w => Rename(w, tempPaths)));
             return plan;
         }
+
+        private static bool IsListView(string? workflowJson) =>
+            !string.IsNullOrWhiteSpace(workflowJson) && System.Text.RegularExpressions.Regex.IsMatch(workflowJson, "\"bindAs\"\\s*:\\s*\"list\"");
 
         private static string Key(PublishIssue i) => $"{i.Code}|{i.Path}|{i.Message}";
 

@@ -24,16 +24,26 @@ namespace DoWhatta.API.Platform.Tests
             Product = new Product { Id = 1, OrganizationID = 1, Name = "Konnet", Code = "KONNET" },
             Features = [new ProductFeature { Id = 1, ProductId = 1, FeatureName = "Field Partner Tasks", FeatureCode = "tasks", FeatureOrder = 50, DefaultPageId = 10, IsActive = true }],
             Pages = [new FeaturePage { Id = 10, ProductFeatureId = 1, PageTitle = "Tasks", Slug = "tasks", EntityName = "PartnerTask", IsActive = true }],
-            Sections = [new PageSection { Id = 100, FeaturePageId = 10, PageTitle = "Task list", EntityName = "PartnerTask", IsActive = true }],
+            Sections =
+            [
+                new PageSection { Id = 100, FeaturePageId = 10, PageTitle = "Task list", EntityName = "PartnerTask", IsActive = true },
+                new PageSection
+                {
+                    Id = 101, FeaturePageId = 10, PageTitle = "Partners", EntityName = "FieldPartner", IsActive = true,
+                    WorkflowJson = """{"events":{"OnLoad":[{"action":"callApi","url":"/api/product/konnet/partners","httpMethod":"GET","bindAs":"list"}]},"list":{"search":true}}"""
+                }
+            ],
             Navigation =
             [
+                new ProductNavigation { Id = 4, ProductId = 1, Platform = NavigationPlatform.Portal, NavigationType = NavigationType.Category, Name = "Admin", IsActive = true, IsVisible = true },
                 new ProductNavigation { Id = 5, ProductId = 1, Platform = NavigationPlatform.Mobile, NavigationType = NavigationType.Category, Name = "Field Partner", IsActive = true, IsVisible = true },
                 new ProductNavigation { Id = 6, ProductId = 1, Platform = NavigationPlatform.Mobile, ParentId = 5, NavigationType = NavigationType.Menu, Name = "Tasks", Route = "tasks", FeaturePageId = 10, ProductFeatureId = 1, IsActive = true, IsVisible = true }
             ],
             Roles =
             [
                 new ProductRole { Id = 1, ProductId = 1, RoleKey = "FieldPartner", Name = "Field Partner" },
-                new ProductRole { Id = 2, ProductId = 1, RoleKey = "ApartmentPartner", Name = "Apartment Partner" }
+                new ProductRole { Id = 2, ProductId = 1, RoleKey = "ApartmentPartner", Name = "Apartment Partner" },
+                new ProductRole { Id = 3, ProductId = 1, RoleKey = "Admin", Name = "Admin" }
             ],
             RoleAccess = [new ProductRoleAccess { Id = 1, ProductRoleId = 1, ProductFeatureId = 1 }]
         };
@@ -132,6 +142,49 @@ namespace DoWhatta.API.Platform.Tests
             Assert.Equal(2, access.Count);
             Assert.Contains("SiteVisit entity", response.Reply);                       // not in the code builder: said so
             Assert.Contains(response.Proposal.Validation.Warnings, w => w.Code == "DRAFT_ENTITY_UNKNOWN");
+        }
+
+        [Fact]
+        public async Task Apartment_changes_example_proposes_a_list_page_with_a_review_button_and_no_entity_warnings()
+        {
+            var response = await Service().Message(1, Say(
+                "Admin sees apartment changes and marks them reviewed", "Every edit by a field partner, until I mark it reviewed", "Under Admin", "Admin only"));
+            var proposal = response.Proposal!;
+            Assert.Empty(proposal.Validation.Errors);
+            Assert.DoesNotContain(proposal.Validation.Warnings, w => w.Code is "DRAFT_ENTITY_UNKNOWN" or "DRAFT_FIELD_UNBOUND");
+            var workflow = proposal.Items.Single(i => i.Kind == AiDraftItemKind.SetWorkflow).Payload.GetProperty("workflowJson").GetString()!;
+            Assert.Contains("/api/product/konnet/apartment-changes/{{Row.id}}/review", workflow);
+            Assert.Equal(new DesignChatParent("menu", null, 4), proposal.Items.Single(i => i.Kind == AiDraftItemKind.AddMenuItem).Parent);
+            Assert.Contains(proposal.Items, i => i.Kind == AiDraftItemKind.GrantRoleAccess);
+        }
+
+        [Fact]
+        public async Task Partner_type_example_extends_the_existing_partner_list_and_keeps_its_workflow()
+        {
+            var response = await Service().Message(1, Say(
+                "Admin sets a Field Partner's type", "List apartments without admin approval"));
+            var proposal = response.Proposal!;
+            Assert.Empty(proposal.Validation.Errors);
+            var workflow = proposal.Items.Single(i => i.Kind == AiDraftItemKind.SetWorkflow).Payload.GetProperty("workflowJson").GetString()!;
+            Assert.Contains("/api/product/konnet/partners", workflow);            // the existing OnLoad is kept
+            Assert.Contains("/api/product/FieldPartner/{{Row.id}}/type", workflow);
+            Assert.Contains("\"partnerType\":\"Trusted\"", workflow);
+            Assert.Equal(101, proposal.Items.Single(i => i.Kind == AiDraftItemKind.AddField).Payload.GetProperty("sectionId").GetInt32());
+        }
+
+        [Fact]
+        public async Task Partner_type_example_goes_on_to_the_apartment_approval_screen_with_empty_json_bodies()
+        {
+            var response = await Service().Message(1, Say(
+                "Admin sets a Field Partner's type", "List apartments without admin approval", "Yes, add an Approve apartments screen", "Under Admin"));
+            var proposal = response.Proposal!;
+            Assert.Empty(proposal.Validation.Errors);
+            Assert.DoesNotContain(proposal.Validation.Warnings, w => w.Code is "DRAFT_ENTITY_UNKNOWN" or "DRAFT_FIELD_UNBOUND");
+            var approval = proposal.Items.Where(i => i.Kind == AiDraftItemKind.SetWorkflow)
+                .Select(i => i.Payload.GetProperty("workflowJson").GetString()!).Single(w => w.Contains("Apartments/pending"));
+            Assert.Contains("/api/product/Apartments/{{Row.id}}/approve\",\"body\":{}", approval);
+            Assert.Contains("/api/product/Apartments/{{Row.id}}/reject\",\"body\":{}", approval);
+            Assert.Contains(proposal.Items, i => i.Kind == AiDraftItemKind.AddMenuItem && i.DisplayName == "Approve apartments");
         }
 
         [Fact]
