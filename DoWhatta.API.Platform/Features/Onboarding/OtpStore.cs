@@ -12,7 +12,7 @@ namespace DoWhatta.API.Features.Onboarding
     public interface IOtpStore
     {
         /// <summary>Creates and stores a new code for the number. Throws <see cref="OtpRateLimitException"/> when sent too often.</summary>
-        Task<string> Issue(long phoneNumber, CancellationToken ct = default);
+        Task<string> Issue(long phoneNumber, string? clientIp = null, CancellationToken ct = default);
 
         /// <summary>Checks a code; a valid code is used up.</summary>
         Task<OtpCheck> Verify(long phoneNumber, string code, CancellationToken ct = default);
@@ -34,9 +34,29 @@ namespace DoWhatta.API.Features.Onboarding
         private sealed record Entry(string Hash, DateTimeOffset ExpiresAt, int Attempts);
         private sealed record SendLog(List<DateTimeOffset> SentAt);
 
-        public async Task<string> Issue(long phoneNumber, CancellationToken ct = default)
+        public async Task<string> Issue(long phoneNumber, string? clientIp = null, CancellationToken ct = default)
         {
             var now = clock.GetUtcNow();
+
+            // Cost guards first: they cap what a public form can spend, whatever numbers are tried.
+            var ipLog = string.IsNullOrEmpty(clientIp) || _settings.MaxSendsPerIpPerHour <= 0
+                ? null : await Read<SendLog>(IpKey(clientIp), ct) ?? new SendLog(new());
+            if (ipLog is not null)
+            {
+                ipLog.SentAt.RemoveAll(t => t < now.AddHours(-1));
+                if (ipLog.SentAt.Count >= _settings.MaxSendsPerIpPerHour)
+                {
+                    var wait = Math.Max(1, (int)Math.Ceiling((ipLog.SentAt.Min().AddHours(1) - now).TotalSeconds));
+                    throw new OtpRateLimitException($"Too many codes requested from this connection. Try again in {wait} seconds.", wait);
+                }
+            }
+            var dayKey = DayKey(now);
+            var sentToday = _settings.DailySendCap > 0 ? int.TryParse(await cache.GetStringAsync(dayKey, ct), out var n) ? n : 0 : 0;
+            if (_settings.DailySendCap > 0 && sentToday >= _settings.DailySendCap)
+            {
+                var wait = Math.Max(1, (int)Math.Ceiling((now.UtcDateTime.Date.AddDays(1) - now.UtcDateTime).TotalSeconds));
+                throw new OtpRateLimitException("Codes are paused for today. Try again tomorrow.", wait);
+            }
             var log = await Read<SendLog>(SendKey(phoneNumber), ct) ?? new SendLog(new());
             log.SentAt.RemoveAll(t => t < now.AddHours(-1));
 
@@ -57,6 +77,14 @@ namespace DoWhatta.API.Features.Onboarding
 
             log.SentAt.Add(now);
             await Write(SendKey(phoneNumber), log, now.AddHours(1), ct);
+            if (ipLog is not null)
+            {
+                ipLog.SentAt.Add(now);
+                await Write(IpKey(clientIp!), ipLog, now.AddHours(1), ct);
+            }
+            if (_settings.DailySendCap > 0)
+                await cache.SetStringAsync(dayKey, (sentToday + 1).ToString(),
+                    new DistributedCacheEntryOptions { AbsoluteExpiration = now.AddDays(1) }, ct);
             return code;
         }
 
@@ -83,6 +111,8 @@ namespace DoWhatta.API.Features.Onboarding
 
         private static string CodeKey(long phone) => $"otp:code:{phone}";
         private static string SendKey(long phone) => $"otp:sent:{phone}";
+        private static string IpKey(string ip) => $"otp:ip:{ip}";
+        private static string DayKey(DateTimeOffset now) => $"otp:day:{now.UtcDateTime:yyyyMMdd}";
 
         private static string Hash(long phone, string code) =>
             Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{phone}:{code}")));

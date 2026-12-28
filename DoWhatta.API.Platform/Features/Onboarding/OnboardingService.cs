@@ -31,7 +31,7 @@ namespace DoWhatta.API.Features.Onboarding
 
     public interface IOnboardingService
     {
-        Task<SendOtpResponse> SendOtp(SendOtpRequest request, CancellationToken ct = default);
+        Task<SendOtpResponse> SendOtp(SendOtpRequest request, string? clientIp = null, CancellationToken ct = default);
         Task<VerifyOtpResponse> VerifyOtp(VerifyOtpRequest request, CancellationToken ct = default);
     }
 
@@ -49,14 +49,16 @@ namespace DoWhatta.API.Features.Onboarding
         IUserPasswordService passwords,
         IUserTokenIssuer tokens,
         IOptions<OnboardingSettings> options,
+        IOptions<TwilioSettings> twilio,
         IHostEnvironment environment) : IOnboardingService, IscopedService
     {
         private readonly OnboardingSettings _settings = options.Value;
 
-        public async Task<SendOtpResponse> SendOtp(SendOtpRequest request, CancellationToken ct = default)
+        public async Task<SendOtpResponse> SendOtp(SendOtpRequest request, string? clientIp = null, CancellationToken ct = default)
         {
-            var phone = CheckPhone(request.PhoneNumber);
-            var code = await otps.Issue(phone, ct);
+            var phone = Normalize(CheckPhone(request.PhoneNumber), twilio.Value.DefaultCountryCode);
+            CheckCountry(phone, _settings.AllowedCountryCodes, twilio.Value.DefaultCountryCode);
+            var code = await otps.Issue(phone, clientIp, ct);
             await sender.Send(phone, code, ct);
             var devCode = environment.IsDevelopment() && _settings.ReturnCodeInResponse ? code : null;
             return new SendOtpResponse(_settings.CodeLifetimeSeconds, _settings.ResendAfterSeconds, devCode);
@@ -64,12 +66,15 @@ namespace DoWhatta.API.Features.Onboarding
 
         public async Task<VerifyOtpResponse> VerifyOtp(VerifyOtpRequest request, CancellationToken ct = default)
         {
-            var phone = CheckPhone(request.PhoneNumber);
+            var phone = Normalize(CheckPhone(request.PhoneNumber), twilio.Value.DefaultCountryCode);
             var product = await products.FindByIdAsync(request.ProductId ?? 0, ct)
                           ?? throw new KeyNotFoundException($"Product {request.ProductId} not found.");
 
             // Check everything that can fail before the code is used up, so a bad role doesn't waste it.
-            var user = await users.FindByLogin(null, phone);
+            // Accounts made before numbers were normalized may hold the 91-prefixed form; find them, but leave the row as it is.
+            var user = await users.FindByLogin(null, phone)
+                       ?? (long.TryParse(twilio.Value.DefaultCountryCode.TrimStart('+') + phone, out var withCode)
+                           ? await users.FindByLogin(null, withCode) : null);
             if (user is { IsActive: false })
                 throw new UnauthorizedAccessException("This account is not active.");
             var role = user is null ? await PickSelfRegistrationRole(product.Id, request.RoleKey, ct) : null;
@@ -112,6 +117,38 @@ namespace DoWhatta.API.Features.Onboarding
             var role = (await roles.ListByProduct(productId, ct))
                 .FirstOrDefault(r => string.Equals(r.RoleKey, roleKey.Trim(), StringComparison.OrdinalIgnoreCase));
             return role ?? throw new ValidationException($"Product {productId} has no role '{roleKey}'.");
+        }
+
+        /// <summary>
+        /// Only numbers from allowed countries get a text (default +91 only), so a public form can't be used to send
+        /// SMS abroad at higher prices. 10-digit numbers count as the default country; Indian mobiles start 6-9.
+        /// </summary>
+        public static void CheckCountry(long phone, IReadOnlyCollection<string> allowed, string defaultCountryCode)
+        {
+            var digits = phone.ToString();
+            var codes = allowed.Select(c => c.Trim().TrimStart('+')).Where(c => c.Length > 0).ToList();
+            string? country; string national;
+            if (digits.Length == 10) { country = defaultCountryCode.TrimStart('+'); national = digits; }
+            else
+            {
+                country = codes.OrderByDescending(c => c.Length).FirstOrDefault(c => digits.StartsWith(c));
+                national = country is null ? digits : digits[country.Length..];
+            }
+            if (country is null || !codes.Contains(country))
+                throw new ValidationException($"Codes can only be sent to numbers from: {string.Join(", ", codes.Select(c => "+" + c))}.");
+            if (country == "91" && (national.Length != 10 || national[0] < '6'))
+                throw new ValidationException("Enter a valid 10-digit Indian mobile number.");
+        }
+
+        /// <summary>
+        /// One form per person: 919876543210 (also +91..., which parses to the same digits) becomes 9876543210.
+        /// A leading 0 is dropped by the number type already. Other countries' numbers are left as they are.
+        /// </summary>
+        public static long Normalize(long phone, string defaultCountryCode)
+        {
+            var cc = defaultCountryCode.Trim().TrimStart('+');
+            var digits = phone.ToString();
+            return cc.Length > 0 && digits.Length == cc.Length + 10 && digits.StartsWith(cc) ? long.Parse(digits[cc.Length..]) : phone;
         }
 
         private static long CheckPhone(long? phone)

@@ -10,6 +10,15 @@ See `docs/secrets.md` for the four required secrets and `AzureKeyVaultEndPoints`
 - `AppSettings__JwtSettings__...` refresh lifetime of about 30 days (43200 minutes) before real users sign in
 - Web app (Konnet mode): the Platform and Product API base URLs and `ProductSettings` for Konnet; turn on **Web sockets** (Blazor Server) and keep ARR affinity on.
 
+## OTP texts (Platform API, Twilio)
+Without these the API only logs codes and nobody can sign in with a code. In the Azure portal: **App Services > dowhatta-platform-api > Settings > Environment variables > App settings > Add**. Add each below, then **Apply** (the app restarts).
+- `Twilio__AccountSid` (starts with AC) and `Twilio__AuthToken`: from the Twilio console. Mark them as secrets; move to Key Vault later as `Twilio--AuthToken`.
+- `Twilio__MessagingServiceSid` (starts with MG), or `Twilio__From` (a Twilio number or approved sender ID) if there is no Messaging Service.
+- `Twilio__MessageTemplate`: the SMS text with `{code}` and `{minutes}`. For an India DLT sender it must match the registered template word for word.
+- `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`: so the per-IP limit sees the caller's address, not Azure's proxy.
+- Optional: `Sms__Provider=Log` turns texts off without removing the keys. Cost guards (defaults): `Onboarding__AllowedCountryCodes__0=91` (India only), `Onboarding__MaxSendsPerHour=5` per number, `Onboarding__MaxSendsPerIpPerHour=30`, `Onboarding__DailySendCap=1000` in total.
+- Keep `Onboarding__ReturnCodeInResponse=false`.
+
 ## Deploy
 Actions > Deploy to Azure > Run workflow. It runs the tests, publishes and deploys. Variables it needs are listed at the top of `.github/workflows/deploy-azure.yml`.
 
