@@ -11,7 +11,7 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Apartmentss
 
     /// <summary>One change as Admin sees it.</summary>
     public sealed record ApartmentChangeItem(int Id, int ApartmentId, string ApartmentName, string Kind, string? ChangedByName, string? ChangedByMobile,
-        string ChangedByRole, DateTimeOffset ChangedAt, List<FieldChange> Fields, bool NeedsAttention, DateTimeOffset? ReviewedAt);
+        string ChangedByRole, DateTimeOffset ChangedAt, List<FieldChange> Fields, bool NeedsAttention, DateTimeOffset? ReviewedAt, string Summary);
 
     /// <summary>Keeps the apartment change trail Admin reviews: who added, edited or deleted an apartment, when, and the old and new values.</summary>
     public interface IApartmentChangeLog
@@ -158,8 +158,23 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Apartmentss
             return changes.UpdateAsync(row, ct);
         }
 
-        private static ApartmentChangeItem Item(ApartmentChange c) =>
-            new(c.Id, c.ApartmentId, c.ApartmentName, c.Kind, c.ChangedByName, c.ChangedByMobile, c.ChangedByRole, c.ChangedAt,
-                JsonSerializer.Deserialize<List<FieldChange>>(c.FieldsJson, Json) ?? [], c.ReviewedAt is null, c.ReviewedAt);
+        private static ApartmentChangeItem Item(ApartmentChange c)
+        {
+            var fields = JsonSerializer.Deserialize<List<FieldChange>>(c.FieldsJson, Json) ?? [];
+            return new(c.Id, c.ApartmentId, c.ApartmentName, c.Kind, c.ChangedByName, c.ChangedByMobile, c.ChangedByRole, c.ChangedAt,
+                fields, c.ReviewedAt is null, c.ReviewedAt, Summary(c.Kind, fields));
+        }
+
+        /// <summary>One readable line for lists, e.g. "Booking charges: 500 to 750; City: Pune to Mumbai". The fields array has the full values.</summary>
+        public static string Summary(string kind, List<FieldChange> fields)
+        {
+            if (kind == ApartmentChange.Added) return "New apartment added";
+            if (kind == ApartmentChange.Deleted) return "Apartment deleted";
+            if (fields.Count == 0) return "No field changes";
+            static string Label(string f) => System.Text.RegularExpressions.Regex.Replace(f, "(?<=[a-z])(?=[A-Z])", " ").ToLowerInvariant() is var l ? char.ToUpperInvariant(l[0]) + l[1..] : f;
+            static string Value(string? v) => v is null ? "empty" : v.Length > 40 ? v[..40] + "…" : v;
+            var text = string.Join("; ", fields.Select(f => $"{Label(f.Field)}: {Value(f.OldValue)} to {Value(f.NewValue)}"));
+            return text.Length > 300 ? text[..300] + "…" : text;
+        }
     }
 }
