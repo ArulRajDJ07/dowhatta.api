@@ -31,13 +31,15 @@ namespace DoWhatta.API.Studio.AiBuilder
             var context = new
             {
                 product = new { id = p.Product?.Id, name = p.Product?.Name, code = p.Product?.Code },
-                features = features.Select(f => new { f.Id, code = f.FeatureCode, name = f.FeatureName, defaultRoute = f.DefaultRoute, workflowJson = f.WorkflowJson }),
+                features = features.Select(f => new { f.Id, code = f.FeatureCode, name = f.FeatureName, defaultRoute = f.DefaultRoute, order = f.FeatureOrder, workflowJson = f.WorkflowJson }),
                 pages = pages.Select(x => new { x.Id, featureId = x.ProductFeatureId, title = x.PageTitle, x.Slug, x.EntityName, x.ShowInMenu, x.DisplayOrder, workflowJson = x.WorkflowJson }),
                 sections = sections.Select(s => new { s.Id, pageId = s.FeaturePageId, title = s.PageTitle, s.EntityName, s.DisplayOrder, s.LayoutTemplate, saveConfigJson = s.SaveConfigJson, workflowJson = s.WorkflowJson }),
                 fields = p.Fields.Where(f => f.IsActive && sectionIds.Contains(f.PageSectionId)).OrderBy(f => f.Id)
                     .Select(f => new { f.Id, sectionId = f.PageSectionId, label = f.FieldName, f.EntityFieldName, fieldType = f.FieldType.ToString(), f.IsRequired, f.DisplayOrder }),
                 menus = p.Navigation.Where(n => n.IsActive).OrderBy(n => n.Id)
-                    .Select(n => new { n.Id, n.Name, n.Route, platform = n.Platform.ToString(), n.ParentId, featureId = n.ProductFeatureId, pageId = n.FeaturePageId, n.DisplayOrder }),
+                    .Select(n => new { n.Id, n.Name, type = n.NavigationType.ToString(), n.Route, platform = n.Platform.ToString(), n.ParentId, featureId = n.ProductFeatureId, pageId = n.FeaturePageId, n.DisplayOrder }),
+                roles = p.Roles.Where(r => !r.IsDeleted).OrderBy(r => r.Id).Select(r => new { r.Id, roleKey = r.RoleKey, name = r.Name }),
+                roleAccess = p.RoleAccess.OrderBy(a => a.Id).Select(a => new { roleId = a.ProductRoleId, featureId = a.ProductFeatureId, pageId = a.FeaturePageId, a.CanEdit }),
                 entities = p.Entities.OrderBy(e => e.Id).Select(e => new
                 {
                     name = e.EntityName,

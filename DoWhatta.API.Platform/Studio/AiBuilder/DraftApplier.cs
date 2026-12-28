@@ -28,14 +28,28 @@ namespace DoWhatta.API.Studio.AiBuilder
                 var ids = new Dictionary<int, int>(); // temporary id -> real id
                 int Real(int id) => plan.TempIds.Contains(id) ? ids[id] : id;
                 var now = DateTimeOffset.UtcNow;
+                var newFeatures = new Dictionary<int, AiDraftItem>(); // real feature id -> the item that added it
 
                 foreach (var change in plan.Changes)
                 {
                     var item = change.Item;
                     switch (change.NewRow)
                     {
+                        case ProductFeature feature:
+                            item.AppliedRowId = await Insert(feature, f => f.Id = 0, ids, now, ct);
+                            newFeatures[item.AppliedRowId.Value] = item;
+                            break;
                         case FeaturePage page:
-                            item.AppliedRowId = await Insert(page, p => p.Id = 0, ids, now, ct);
+                            item.AppliedRowId = await Insert(page, p => { p.Id = 0; p.ProductFeatureId = Real(p.ProductFeatureId); }, ids, now, ct);
+                            break;
+                        case ProductRoleAccess access:
+                            access.ProductFeatureId = Real(access.ProductFeatureId);
+                            if (access.FeaturePageId is int accessPage) access.FeaturePageId = Real(accessPage);
+                            access.Id = 0;
+                            access.CreatedAt = now;
+                            db.Set<ProductRoleAccess>().Add(access);
+                            await db.SaveChangesAsync(ct);
+                            item.AppliedRowId = access.Id;
                             break;
                         case PageSection section:
                             item.AppliedRowId = await Insert(section, s => { s.Id = 0; s.FeaturePageId = Real(s.FeaturePageId); }, ids, now, ct);
@@ -44,7 +58,13 @@ namespace DoWhatta.API.Studio.AiBuilder
                             item.AppliedRowId = await Insert(field, f => { f.Id = 0; f.PageSectionId = Real(f.PageSectionId); }, ids, now, ct);
                             break;
                         case ProductNavigation menu:
-                            item.AppliedRowId = await Insert(menu, m => { m.Id = 0; if (m.FeaturePageId is int p) m.FeaturePageId = Real(p); }, ids, now, ct);
+                            item.AppliedRowId = await Insert(menu, m =>
+                            {
+                                m.Id = 0;
+                                if (m.FeaturePageId is int p) m.FeaturePageId = Real(p);
+                                if (m.ParentId is int parent) m.ParentId = Real(parent);
+                                if (m.ProductFeatureId is int feature) m.ProductFeatureId = Real(feature);
+                            }, ids, now, ct);
                             break;
                         case null when item.Kind == AiDraftItemKind.AddEntityProperty:
                             // A new column goes through the code builder, entered by a person.
@@ -60,6 +80,8 @@ namespace DoWhatta.API.Studio.AiBuilder
                     item.Status = AiDraftItemStatus.Applied;
                 }
 
+                await SetDefaultPages(newFeatures, draft.Items, ct);
+
                 draft.Status = AiDraftStatus.Applied;
                 draft.ReviewedBy = reviewerId;
                 draft.ReviewedAt = now;
@@ -69,6 +91,26 @@ namespace DoWhatta.API.Studio.AiBuilder
                 await db.SaveChangesAsync(ct);
                 await tx.CommitAsync(ct);
             });
+        }
+
+        /// <summary>
+        /// A feature the draft adds opens on its default page: the page its proposal names (DefaultPageRef), else its first page
+        /// by display order. The page does not exist when the feature is inserted, so it is set here.
+        /// </summary>
+        private async Task SetDefaultPages(Dictionary<int, AiDraftItem> newFeatures, IEnumerable<AiDraftItem> items, CancellationToken ct)
+        {
+            foreach (var (featureId, item) in newFeatures)
+            {
+                var feature = await db.Set<ProductFeature>().FirstAsync(f => f.Id == featureId, ct);
+                var wanted = DraftJson.Read<FeatureProposal>(item.PayloadJson).DefaultPageRef;
+                var pageId = 0;
+                if (!string.IsNullOrWhiteSpace(wanted))
+                    pageId = items.FirstOrDefault(i => i.Kind == AiDraftItemKind.AddPage && string.Equals(i.Ref, wanted.Trim(), StringComparison.OrdinalIgnoreCase))?.AppliedRowId ?? 0;
+                if (pageId == 0)
+                    pageId = await db.Set<FeaturePage>().Where(p => p.ProductFeatureId == featureId && p.IsActive)
+                        .OrderBy(p => p.DisplayOrder).ThenBy(p => p.Id).Select(p => p.Id).FirstOrDefaultAsync(ct);
+                feature.DefaultPageId = pageId;
+            }
         }
 
         /// <summary>Inserts a planned row and records its real id against its temporary one.</summary>

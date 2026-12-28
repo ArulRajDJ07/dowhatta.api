@@ -41,7 +41,11 @@ namespace DoWhatta.Platform.Entities
         SetSaveConfig = 5,
         SetWorkflow = 6,
         /// <summary>A new column. Never applied by a draft: a person enters it in the code builder.</summary>
-        AddEntityProperty = 7
+        AddEntityProperty = 7,
+        /// <summary>A new feature (a group of pages). Pages, menus and role access refer to it by ref.</summary>
+        AddFeature = 8,
+        /// <summary>Lets an existing role open a feature, or one page of it.</summary>
+        GrantRoleAccess = 9
     }
 
     public enum AiDraftItemStatus

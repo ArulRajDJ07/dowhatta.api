@@ -7,8 +7,18 @@ namespace DoWhatta.API.Studio.AiBuilder
     // What each kind of draft item proposes. Stored as AiDraftItem.PayloadJson (camelCase). An item refers to a row
     // the same draft adds through its Ref (PageRef, SectionRef, Ref), and to an existing row through its id.
 
-    /// <summary>A new page in an existing feature.</summary>
-    public sealed record PageProposal(int FeatureId, string Title, string Slug, string EntityName, string? Description, bool ShowInMenu, int DisplayOrder);
+    /// <summary>
+    /// A new feature. <see cref="DefaultPageRef"/> names the page (a later item) that opens first; without it the
+    /// feature's first page by display order is used when the draft is applied.
+    /// </summary>
+    public sealed record FeatureProposal(
+        string Name, string Code, string? Menu, string? Description, string? FeatureType, string? DefaultRoute,
+        string? DefaultPageRef, int DisplayOrder, bool HasFeatureMenu);
+
+    /// <summary>A new page in an existing feature (FeatureId) or in a feature this draft adds (FeatureRef).</summary>
+    public sealed record PageProposal(
+        int? FeatureId, string Title, string Slug, string EntityName, string? Description, bool ShowInMenu, int DisplayOrder,
+        string? FeatureRef = null);
 
     /// <summary>A new section on an existing page (PageId) or on a page this draft adds (PageRef).</summary>
     public sealed record SectionProposal(int? PageId, string? PageRef, string Title, string EntityName, string? Description, int DisplayOrder, int? LayoutTemplate);
@@ -18,9 +28,19 @@ namespace DoWhatta.API.Studio.AiBuilder
         int? SectionId, string? SectionRef, string Label, string EntityFieldName, string FieldType, bool IsRequired,
         string? Placeholder, string? Tooltip, string? OptionsJson, string? ValidationRulesJson, int DisplayOrder, int? Width);
 
-    /// <summary>A new menu item. Platform is "Portal" or "Mobile".</summary>
+    /// <summary>
+    /// A new menu item. Platform is "Portal" or "Mobile". Type is "Menu" (default, opens a page) or "Category" (a group of menus).
+    /// The parent is an existing menu (ParentId) or a category this draft adds (ParentRef).
+    /// </summary>
     public sealed record MenuItemProposal(
-        string Name, string? Route, string Platform, int? ParentId, int? FeatureId, int? PageId, string? PageRef, string? Icon, int DisplayOrder);
+        string Name, string? Route, string Platform, int? ParentId, int? FeatureId, int? PageId, string? PageRef, string? Icon, int DisplayOrder,
+        string? ParentRef = null, string? FeatureRef = null, string? Type = null);
+
+    /// <summary>
+    /// Lets the existing role with this RoleKey open a feature (FeatureId or FeatureRef), or only one page of it
+    /// (PageId or PageRef). CanEdit also grants the edit permission.
+    /// </summary>
+    public sealed record RoleAccessProposal(string RoleKey, int? FeatureId, string? FeatureRef, int? PageId, string? PageRef, bool CanEdit);
 
     /// <summary>Replaces a section's SaveConfigJson.</summary>
     public sealed record SaveConfigProposal(int? SectionId, string? SectionRef, string SaveConfigJson);
@@ -57,6 +77,8 @@ namespace DoWhatta.API.Studio.AiBuilder
         /// <summary>Re-writes a proposal in its stored shape; throws <see cref="JsonException"/> when it does not fit the kind.</summary>
         public static string Normalize(AiDraftItemKind kind, JsonElement payload) => kind switch
         {
+            AiDraftItemKind.AddFeature => Roundtrip<FeatureProposal>(payload),
+            AiDraftItemKind.GrantRoleAccess => Roundtrip<RoleAccessProposal>(payload),
             AiDraftItemKind.AddPage => Roundtrip<PageProposal>(payload),
             AiDraftItemKind.AddSection => Roundtrip<SectionProposal>(payload),
             AiDraftItemKind.AddField => Roundtrip<FieldProposal>(payload),
