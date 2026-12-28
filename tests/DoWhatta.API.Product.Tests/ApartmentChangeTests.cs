@@ -40,5 +40,17 @@ namespace DoWhatta.API.Product.Tests
             a.Email = null;
             Assert.Empty(ApartmentChangeLog.Diff(before, Log.Snapshot(a)));
         }
+
+        [Fact]
+        public void The_summary_reads_as_one_line()
+        {
+            var a = Apt();
+            var before = Log.Snapshot(a);
+            a.BookingCharges = 750m;
+            a.Email = "a@b.com";
+            var line = ApartmentChangeLog.Summary(ApartmentChange.Updated, ApartmentChangeLog.Diff(before, Log.Snapshot(a)));
+            Assert.Equal("Email: empty to a@b.com; Booking charges: 500 to 750", line);
+            Assert.Equal("Apartment deleted", ApartmentChangeLog.Summary(ApartmentChange.Deleted, []));
+        }
     }
 }
