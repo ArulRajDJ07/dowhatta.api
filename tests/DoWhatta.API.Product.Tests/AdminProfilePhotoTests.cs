@@ -84,6 +84,17 @@ namespace DoWhatta.API.Product.Tests
             Assert.Null((await Controller(db, role).SetName(new ProfileController.NameRequest { DisplayName = " " }, default)).Value!.DisplayName);
         }
 
+        [Theory]
+        [InlineData("ApartmentPartner")]
+        [InlineData("BrandPartner")]
+        public async Task One_save_sets_the_name_and_refuses_a_photo_from_a_partner(string role)
+        {
+            using var db = Db(1);
+            Assert.Equal("Asha Rao", (await Controller(db, role).Save(new ProfileController.ProfileRequest { DisplayName = "Asha Rao" }, default)).Value!.DisplayName);
+            var refused = await Controller(db, role).Save(new ProfileController.ProfileRequest { DisplayName = "Asha Rao", PhotoFileId = "abc" }, default);
+            Assert.Equal(403, ((ObjectResult)refused.Result!).StatusCode);
+        }
+
         [Fact]
         public async Task A_name_longer_than_100_characters_is_refused()
         {

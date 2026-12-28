@@ -58,6 +58,37 @@ namespace DoWhatta.API.Product.Controllers
         }
 
         /// <summary>
+        /// One save for the My profile page: the name and, for an Admin, the picture (an empty value clears it). Anyone else
+        /// sends the name only; a picture id from them is refused. A field partner changes their name on their own record.
+        /// </summary>
+        [HttpPut("me")]
+        public async Task<ActionResult<ProfileMe>> Save([FromBody] ProfileRequest request, CancellationToken ct)
+        {
+            var caller = KonnetCaller.From(User);
+            if (caller.Mobile is null) return Problem("Sign in with your mobile number (OTP) first.", statusCode: StatusCodes.Status403Forbidden, title: "Forbidden");
+            var photoId = string.IsNullOrWhiteSpace(request.PhotoFileId) ? null : request.PhotoFileId.Trim();
+            if (photoId is not null && !caller.IsAdmin) return Problem("Only an Admin sets a profile photo here.", statusCode: StatusCodes.Status403Forbidden, title: "Forbidden");
+            if (await home.FindFieldPartner(caller, ct) is not null)
+                return Problem("A field partner changes their name and photo on their profile.", statusCode: StatusCodes.Status403Forbidden, title: "Forbidden");
+            var name = string.IsNullOrWhiteSpace(request.DisplayName) ? null : request.DisplayName.Trim();
+            if (name is { Length: > 100 })
+                return ValidationProblem(new ValidationProblemDetails(new Dictionary<string, string[]> { ["displayName"] = ["Use 100 characters or fewer."] }) { Status = 400 });
+            if (caller.IsAdmin && await photos.Validate(User, photoId, ct) is { } why)
+                return ValidationProblem(new ValidationProblemDetails(new Dictionary<string, string[]> { ["photoFileId"] = [why] }) { Status = 400 });
+
+            var row = await FindAdminProfile(caller, ct);
+            if (row is null) await adminProfiles.AddAsync(new AdminProfile { MobileKey = caller.Mobile, DisplayName = name, ProfilePhoto = caller.IsAdmin ? photoId : null }, ct);
+            else
+            {
+                row = await adminProfiles.FindByIdAsync(row.Id, ct);
+                row.DisplayName = name;
+                if (caller.IsAdmin) row.ProfilePhoto = photoId;
+                await adminProfiles.UpdateAsync(row, ct);
+            }
+            return await Me(ct);
+        }
+
+        /// <summary>
         /// Saves (or, with an empty name, clears) the signed-in person's name for the app header. For an Admin, Apartment Partner or
         /// Brand Partner; a field partner changes theirs on their record (PATCH fieldpartner/me). Needs the mobile number sign-in.
         /// </summary>
@@ -86,6 +117,8 @@ namespace DoWhatta.API.Product.Controllers
 
         private async Task<AdminProfile?> FindAdminProfile(KonnetCaller caller, CancellationToken ct) =>
             caller.Mobile is null ? null : (await adminProfiles.FindAllAsync(a => a.MobileKey == caller.Mobile, ct)).FirstOrDefault();
+
+        public sealed class ProfileRequest { public string? DisplayName { get; set; } public string? PhotoFileId { get; set; } }
 
         public sealed class NameRequest { public string? DisplayName { get; set; } }
 
