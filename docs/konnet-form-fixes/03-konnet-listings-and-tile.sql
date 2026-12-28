@@ -28,6 +28,8 @@ DECLARE @Flow nvarchar(max) = (SELECT WorkflowJson FROM dbo.FeaturePage WHERE Id
 IF NULLIF(LTRIM(@Flow), N'') IS NULL SET @Flow = N'{}';
 IF ISJSON(@Flow) <> 1 THROW 50003, 'availability has a WorkflowJson that is not JSON; fix it by hand first', 1;
 DECLARE @New nvarchar(max) = @Flow;
+/* JSON_MODIFY cannot add "events"."X" under an events object that is not there, and then silently changes nothing (the script printed 0 and the page kept '{}'). Create "events" first. */
+IF JSON_QUERY(@New, '$.events') IS NULL SET @New = JSON_MODIFY(@New, '$.events', JSON_QUERY(N'{}'));
 IF JSON_QUERY(@New, '$.events."OnFieldChange_ApartmentId"') IS NULL
     SET @New = JSON_MODIFY(@New, '$.events."OnFieldChange_ApartmentId"', JSON_QUERY(@ApartmentSteps));
 IF JSON_QUERY(@New, '$.events."OnFieldChange_EnableEntireWeek"') IS NULL
