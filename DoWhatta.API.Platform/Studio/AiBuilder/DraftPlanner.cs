@@ -64,6 +64,7 @@ namespace DoWhatta.API.Studio.AiBuilder
 
             // Columns the draft asks for, so fields bound to them are not reported as unbound.
             var pendingColumns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var unknownEntities = new HashSet<string>(StringComparer.OrdinalIgnoreCase); // one DRAFT_ENTITY_UNKNOWN warning per entity
             foreach (var i in active.Where(i => i.Kind == AiDraftItemKind.AddEntityProperty))
             {
                 if (TryRead<EntityPropertyProposal>(i, out var p, out _) && p is not null)
@@ -190,7 +191,10 @@ namespace DoWhatta.API.Studio.AiBuilder
                         var section = work.Sections.First(s => s.Id == sectionId);
                         var entity = work.Entities.FirstOrDefault(e => string.Equals(e.EntityName, section.EntityName, StringComparison.OrdinalIgnoreCase));
                         if (entity is null)
-                            Warn("DRAFT_ENTITY_UNKNOWN", $"Section entity '{section.EntityName}' is not in the code builder, so field '{p.EntityFieldName}' cannot be checked.");
+                        {
+                            if (unknownEntities.Add(section.EntityName ?? string.Empty))
+                                Warn("DRAFT_ENTITY_UNKNOWN", $"Section entity '{section.EntityName}' is not in the code builder, so its fields cannot be checked.");
+                        }
                         else if (!work.EntityProperties.Any(x => x.EntityMetaModelId == entity.Id && string.Equals(x.PropertyName, p.EntityFieldName, StringComparison.OrdinalIgnoreCase))
                                  && !pendingColumns.Contains($"{entity.EntityName}.{p.EntityFieldName}"))
                             Warn("DRAFT_FIELD_UNBOUND", $"'{entity.EntityName}' has no property '{p.EntityFieldName}', and the draft does not add one; the field will not save.");

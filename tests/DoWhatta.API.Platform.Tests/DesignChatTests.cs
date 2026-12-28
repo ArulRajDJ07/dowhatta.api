@@ -170,6 +170,41 @@ namespace DoWhatta.API.Platform.Tests
             await Assert.ThrowsAsync<System.ComponentModel.DataAnnotations.ValidationException>(() => Service().Message(1, request));
         }
 
+        private static AiDraftItem Item(int sequence, AiDraftItemKind kind, string? reference, object payload) => new()
+        {
+            Sequence = sequence, Kind = kind, Ref = reference, PayloadJson = JsonSerializer.Serialize(payload, DraftJson.Options)
+        };
+
+        [Fact]
+        public void Role_access_to_a_role_the_product_does_not_have_is_an_error()
+        {
+            var plan = new DraftPlanner(new PublishValidator()).Plan(1, Konnet(),
+            [
+                Item(1, AiDraftItemKind.AddFeature, "f", new FeatureProposal("Visits", "visits", null, null, null, null, null, 60, true)),
+                Item(2, AiDraftItemKind.GrantRoleAccess, null, new RoleAccessProposal("Nobody", null, "f", null, null, false))
+            ]);
+            Assert.Contains(plan.Errors, e => e.Code == "DRAFT_ROLE_UNKNOWN" && e.Path == "item:2");
+        }
+
+        [Fact]
+        public void A_feature_code_already_in_use_is_an_error()
+        {
+            var plan = new DraftPlanner(new PublishValidator()).Plan(1, Konnet(),
+                [Item(1, AiDraftItemKind.AddFeature, "f", new FeatureProposal("Tasks again", "tasks", null, null, null, null, null, 60, true))]);
+            Assert.Contains(plan.Errors, e => e.Code == "FEATURE_CODE_DUPLICATE");
+        }
+
+        [Fact]
+        public void A_page_cannot_refer_to_a_feature_that_comes_later()
+        {
+            var plan = new DraftPlanner(new PublishValidator()).Plan(1, Konnet(),
+            [
+                Item(1, AiDraftItemKind.AddPage, "p", new PageProposal(null, "Add", "visits/add", "SiteVisit", null, true, 1, "f")),
+                Item(2, AiDraftItemKind.AddFeature, "f", new FeatureProposal("Visits", "visits", null, null, null, null, null, 60, true))
+            ]);
+            Assert.Contains(plan.Errors, e => e.Code == "DRAFT_REF_UNKNOWN" && e.Path == "item:1");
+        }
+
         [Fact]
         public void Every_proposal_item_has_a_display_name()
         {
@@ -179,6 +214,13 @@ namespace DoWhatta.API.Platform.Tests
                 PayloadJson = """{"entityName":"Apartments","propertyName":"Floor","propertyType":"int","isRequired":false,"maxLength":null}"""
             });
             Assert.Equal("Apartments.Floor", item.DisplayName);
+        }
+
+        [Fact]
+        public void The_models_tool_definitions_build()
+        {
+            // Strict tool schemas are built once, when the writer type loads; a mistake in one would fail the first real chat.
+            System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(ClaudeDraftWriter).TypeHandle);
         }
 
         [Fact]
