@@ -168,7 +168,7 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.FieldPartners
                     p.Id,
                     !string.IsNullOrWhiteSpace(p.FullName) ? p.FullName : (!string.IsNullOrWhiteSpace(p.MobileNumber) ? p.MobileNumber : $"Partner {p.Id}"),
                     p.MobileNumber, p.City, string.IsNullOrWhiteSpace(p.VehicleType) ? null : p.VehicleType, p.ApprovalStatus,
-                    string.IsNullOrWhiteSpace(p.ProfilePhoto) ? null : p.ProfilePhoto, p.PartnerType))
+                    string.IsNullOrWhiteSpace(p.ProfilePhoto) ? null : p.ProfilePhoto, PartnerTypes.Normalize(p.PartnerType) ?? PartnerTypes.Standard))
                 .ToList();
 
         private static string? Clean(string? v) => string.IsNullOrWhiteSpace(v) ? null : v.Trim();
