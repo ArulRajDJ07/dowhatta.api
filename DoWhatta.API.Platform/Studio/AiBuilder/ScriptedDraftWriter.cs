@@ -340,8 +340,8 @@ namespace DoWhatta.API.Studio.AiBuilder
                         .Select(m => (Id: m.GetProperty("id").GetInt32(), Name: Str(m, "name") ?? ""))
                         .ToList();
                     var chosen = categories.FirstOrDefault(x => x.Name.Replace(" ", "").Contains("FieldPartner", StringComparison.OrdinalIgnoreCase));
-                    if (chosen.Name.Length == 0 && categories.Count > 0) chosen = categories[0];
-                    if (chosen.Name.Length > 0) c.MenuCategory = new MenuRef(chosen.Id, chosen.Name);
+                    if (string.IsNullOrEmpty(chosen.Name) && categories.Count > 0) chosen = categories[0];
+                    if (!string.IsNullOrEmpty(chosen.Name)) c.MenuCategory = new MenuRef(chosen.Id, chosen.Name);
                 }
                 if (root.TryGetProperty("menus", out var menus2))
                 {

@@ -188,6 +188,16 @@ namespace DoWhatta.API.Platform.Tests
         }
 
         [Fact]
+        public async Task A_product_without_a_mobile_menu_category_still_chats()
+        {
+            var payload = Konnet();
+            payload.Navigation.RemoveAll(n => n.Platform == NavigationPlatform.Mobile);
+            var response = await Service(payload).Message(1, Say(Script.Take(4).ToArray()));
+            Assert.Equal("ok", response.Status);
+            Assert.Contains(response.Proposal!.Items, i => i.Ref == "visits-category"); // no category to reuse, so it proposes one
+        }
+
+        [Fact]
         public async Task A_new_category_is_proposed_when_the_person_asks_for_one()
         {
             var script = Script.ToArray();
