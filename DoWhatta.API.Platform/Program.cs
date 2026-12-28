@@ -67,7 +67,12 @@ namespace DoWhatta.API
             // AI builder: drafts of metadata changes. Key from Key Vault secret "AiBuilder--ApiKey"; without it, drafts are written by hand only.
             builder.Services.Configure<DoWhatta.API.Studio.AiBuilder.AiBuilderSettings>(
                 builder.Configuration.GetSection(DoWhatta.API.Studio.AiBuilder.AiBuilderSettings.SectionName));
-            builder.Services.AddScoped<DoWhatta.API.Studio.AiBuilder.IAiDraftWriter, DoWhatta.API.Studio.AiBuilder.ClaudeDraftWriter>();
+            // AiBuilder:Provider "StandIn" swaps the model for a scripted conversation (never in Production), so Studio can be tried without a key.
+            builder.Services.AddScoped<DoWhatta.API.Studio.AiBuilder.IAiDraftWriter>(sp =>
+                string.Equals(sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<DoWhatta.API.Studio.AiBuilder.AiBuilderSettings>>().Value.Provider, "StandIn", StringComparison.OrdinalIgnoreCase)
+                && !sp.GetRequiredService<IHostEnvironment>().IsProduction()
+                    ? new DoWhatta.API.Studio.AiBuilder.ScriptedDraftWriter()
+                    : ActivatorUtilities.CreateInstance<DoWhatta.API.Studio.AiBuilder.ClaudeDraftWriter>(sp));
 
             // Mobile OTP onboarding. Codes live in IDistributedCache: in-memory here; register Redis to share them across instances.
             builder.Services.Configure<DoWhatta.API.Features.Onboarding.OnboardingSettings>(

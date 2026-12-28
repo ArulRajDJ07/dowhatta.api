@@ -10,6 +10,15 @@ namespace DoWhatta.API.Studio.AiBuilder
 
         public string? ApiKey { get; set; }
 
+        /// <summary>
+        /// "Claude" (default) uses the model and needs <see cref="ApiKey"/>. "StandIn" plays a fixed Site Visits conversation with no
+        /// model, for building and trying Studio without a key. It is ignored in Production.
+        /// </summary>
+        public string Provider { get; set; } = "Claude";
+
+        /// <summary>Design chat messages one person may send an hour (per API instance).</summary>
+        public int ChatMessagesPerHour { get; set; } = 60;
+
         public string Model { get; set; } = "claude-opus-5-5";
 
         /// <summary>low, medium, high, xhigh or max. Opus 5.5 defaults to medium; drafts use high.</summary>

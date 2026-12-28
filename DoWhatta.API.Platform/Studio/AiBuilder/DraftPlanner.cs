@@ -106,15 +106,38 @@ namespace DoWhatta.API.Studio.AiBuilder
 
                 switch (item.Kind)
                 {
+                    case AiDraftItemKind.AddFeature:
+                    {
+                        if (!TryRead<FeatureProposal>(item, out var p, out var err)) { Error("DRAFT_PAYLOAD_INVALID", err!); break; }
+                        if (Missing(p!.Name, p.Code)) { Error("DRAFT_PAYLOAD_INVALID", "A feature needs a name and a code."); break; }
+                        var row = new ProductFeature
+                        {
+                            Id = AddRef("feature", item.Kind),
+                            ProductId = productId,
+                            FeatureName = p.Name.Trim(),
+                            FeatureCode = p.Code.Trim(),
+                            FeatureMenu = string.IsNullOrWhiteSpace(p.Menu) ? p.Name.Trim() : p.Menu.Trim(),
+                            Description = p.Description,
+                            FeatureType = p.FeatureType,
+                            DefaultRoute = p.DefaultRoute,
+                            FeatureOrder = p.DisplayOrder,
+                            HasFeatureMenu = p.HasFeatureMenu,
+                            IsActive = true
+                        };
+                        work.Features.Add(row);
+                        plan.Changes.Add(new(item, row, null, 0, null));
+                        break;
+                    }
                     case AiDraftItemKind.AddPage:
                     {
                         if (!TryRead<PageProposal>(item, out var p, out var err)) { Error("DRAFT_PAYLOAD_INVALID", err!); break; }
-                        if (!work.Features.Any(f => f.Id == p!.FeatureId)) { Error("DRAFT_TARGET_UNKNOWN", $"The product has no feature {p!.FeatureId}."); break; }
                         if (Missing(p!.Title, p.EntityName, p.Slug)) { Error("DRAFT_PAYLOAD_INVALID", "A page needs a title, a slug and an entity name."); break; }
+                        var featureId = Resolve(p.FeatureId, p.FeatureRef, AiDraftItemKind.AddFeature, id => work.Features.Any(f => f.Id == id), "feature");
+                        if (featureId is null) break;
                         var row = new FeaturePage
                         {
                             Id = AddRef("page", item.Kind),
-                            ProductFeatureId = p.FeatureId,
+                            ProductFeatureId = featureId.Value,
                             PageTitle = p.Title.Trim(),
                             Slug = p.Slug.Trim(),
                             EntityName = p.EntityName.Trim(),
@@ -202,15 +225,23 @@ namespace DoWhatta.API.Studio.AiBuilder
                             Error("DRAFT_PAYLOAD_INVALID", $"'{p.Platform}' is not a platform; use Portal or Mobile.");
                             break;
                         }
-                        if (p.ParentId is int parent && !work.Navigation.Any(n => n.Id == parent))
+                        var isCategory = string.Equals(p.Type, "Category", StringComparison.OrdinalIgnoreCase);
+                        if (!isCategory && !string.IsNullOrWhiteSpace(p.Type) && !string.Equals(p.Type, "Menu", StringComparison.OrdinalIgnoreCase))
                         {
-                            Error("DRAFT_TARGET_UNKNOWN", $"The product has no menu {parent}.");
+                            Error("DRAFT_PAYLOAD_INVALID", $"Menu type '{p.Type}' must be Menu or Category.");
                             break;
                         }
-                        if (p.FeatureId is int fid && !work.Features.Any(f => f.Id == fid))
+                        int? parentId = p.ParentId;
+                        if (!string.IsNullOrWhiteSpace(p.ParentRef) || p.ParentId is not null)
                         {
-                            Error("DRAFT_TARGET_UNKNOWN", $"The product has no feature {fid}.");
-                            break;
+                            parentId = Resolve(p.ParentId, p.ParentRef, AiDraftItemKind.AddMenuItem, id => work.Navigation.Any(n => n.Id == id), "menu");
+                            if (parentId is null) break;
+                        }
+                        int? featureId = p.FeatureId;
+                        if (!string.IsNullOrWhiteSpace(p.FeatureRef) || p.FeatureId is not null)
+                        {
+                            featureId = Resolve(p.FeatureId, p.FeatureRef, AiDraftItemKind.AddFeature, id => work.Features.Any(f => f.Id == id), "feature");
+                            if (featureId is null) break;
                         }
                         int? pageId = null;
                         if (p.PageId is not null || !string.IsNullOrWhiteSpace(p.PageRef))
@@ -223,8 +254,8 @@ namespace DoWhatta.API.Studio.AiBuilder
                             Id = AddRef("menu", item.Kind),
                             ProductId = productId,
                             Platform = platform,
-                            ParentId = p.ParentId,
-                            NavigationType = NavigationType.Menu,
+                            ParentId = parentId,
+                            NavigationType = isCategory ? NavigationType.Category : NavigationType.Menu,
                             NavigationGroup = NavigationGroup.Application,
                             Name = p.Name.Trim(),
                             Icon = p.Icon,
@@ -232,10 +263,40 @@ namespace DoWhatta.API.Studio.AiBuilder
                             DisplayOrder = p.DisplayOrder,
                             IsVisible = true,
                             IsActive = true,
-                            ProductFeatureId = p.FeatureId,
+                            ProductFeatureId = featureId,
                             FeaturePageId = pageId
                         };
                         work.Navigation.Add(row);
+                        plan.Changes.Add(new(item, row, null, 0, null));
+                        break;
+                    }
+                    case AiDraftItemKind.GrantRoleAccess:
+                    {
+                        if (!TryRead<RoleAccessProposal>(item, out var p, out var err)) { Error("DRAFT_PAYLOAD_INVALID", err!); break; }
+                        var role = work.Roles.FirstOrDefault(r => !r.IsDeleted && string.Equals(r.RoleKey.Trim(), p!.RoleKey?.Trim(), StringComparison.OrdinalIgnoreCase));
+                        if (role is null) { Error("DRAFT_ROLE_UNKNOWN", $"The product has no role '{p!.RoleKey}'. Roles are made in Studio's roles screen."); break; }
+                        var featureId = Resolve(p!.FeatureId, p.FeatureRef, AiDraftItemKind.AddFeature, id => work.Features.Any(f => f.Id == id), "feature");
+                        if (featureId is null) break;
+                        int? pageId = null;
+                        if (p.PageId is not null || !string.IsNullOrWhiteSpace(p.PageRef))
+                        {
+                            pageId = Resolve(p.PageId, p.PageRef, AiDraftItemKind.AddPage, id => work.Pages.Any(x => x.Id == id), "page");
+                            if (pageId is null) break;
+                        }
+                        if (work.RoleAccess.Any(a => a.ProductRoleId == role.Id && a.ProductFeatureId == featureId && a.FeaturePageId == pageId))
+                        {
+                            Warn("DRAFT_ACCESS_EXISTS", $"Role '{role.RoleKey}' already has this access; the item changes nothing.");
+                            break;
+                        }
+                        var row = new ProductRoleAccess
+                        {
+                            Id = nextId++,
+                            ProductRoleId = role.Id,
+                            ProductFeatureId = featureId.Value,
+                            FeaturePageId = pageId,
+                            CanEdit = p.CanEdit
+                        };
+                        work.RoleAccess.Add(row);
                         plan.Changes.Add(new(item, row, null, 0, null));
                         break;
                     }
