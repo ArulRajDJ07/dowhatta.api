@@ -13,7 +13,7 @@ using Microsoft.AspNetCore.Authorization;
 [Authorize]
 [Route("api/product/[controller]")]
     [ApiController]
-    public class ApartmentsController(IMediator mediator, IKonnetHomeService home, IApartmentsRepository apartments, IMapper mapper, ApartmentPhotos photos) : ControllerBase
+    public class ApartmentsController(IMediator mediator, IKonnetHomeService home, IApartmentsRepository apartments, IMapper mapper, ApartmentPhotos photos, IApartmentChangeLog? changeLog = null) : ControllerBase
     {
         [HttpGet("GetAll")]
         public async Task<List<ApartmentsResponse>> GetAll() =>
@@ -90,12 +90,17 @@ using Microsoft.AspNetCore.Authorization;
                 return ValidationProblem(new ValidationProblemDetails(new Dictionary<string, string[]> { ["Photos"] = [photoError] }) { Status = 400 });
 
             var created = await mediator.Send(new AddApartmentsCommand(request));
-            if (partner is null || created is null) return created!;
+            if (created is null) return created!;
 
             var entity = await apartments.FindByIdAsync(created.Id, ct);
-            if (entity is null || entity.FieldPartnerID == partner.Id) return created;
-            entity.FieldPartnerID = partner.Id;
-            return mapper.Map<ApartmentsResponse>(await apartments.UpdateAsync(entity, ct));
+            if (partner is not null && entity is not null && entity.FieldPartnerID != partner.Id)
+            {
+                entity.FieldPartnerID = partner.Id;
+                created = mapper.Map<ApartmentsResponse>(await apartments.UpdateAsync(entity, ct));
+            }
+            if (changeLog is not null && entity is not null)
+                await changeLog.RecordAdded(caller, partner?.FullName, entity, ct);
+            return created;
         }
 
         [HttpPut("{id}")]
@@ -116,7 +121,12 @@ using Microsoft.AspNetCore.Authorization;
             if (await photos.Validate(User, request.Photos, current.Photos, ct) is { } photoError)
                 return ValidationProblem(new ValidationProblemDetails(new Dictionary<string, string[]> { ["Photos"] = [photoError] }) { Status = 400 });
             request.Id = id;
-            return await mediator.Send(new UpdateApartmentsCommand(request));
+            // Keep the values from before the save, so Admin can see what the partner changed.
+            var before = changeLog?.Snapshot(current);
+            var updated = await mediator.Send(new UpdateApartmentsCommand(request));
+            if (changeLog is not null && before is not null && (await apartments.FindAllAsync(a => a.Id == id, ct)).FirstOrDefault() is { } after)
+                await changeLog.RecordUpdated(caller, (await home.FindFieldPartner(caller, ct))?.FullName, before, after, ct);
+            return updated;
         }
 
         [HttpDelete("{id}")]
@@ -126,7 +136,12 @@ using Microsoft.AspNetCore.Authorization;
             var caller = KonnetCaller.From(User);
             if (!caller.IsAdmin && !await IsMine(caller, id, ct))
                 return Problem("Only the apartment's owner can delete it.", statusCode: StatusCodes.Status403Forbidden, title: "Forbidden");
-            return await mediator.Send(new DeleteApartmentsCommand(id), ct);
+            var gone = (await apartments.FindAllAsync(a => a.Id == id, ct)).First();
+            var before = changeLog?.Snapshot(gone);
+            var result = await mediator.Send(new DeleteApartmentsCommand(id), ct);
+            if (changeLog is not null && before is not null)
+                await changeLog.RecordDeleted(caller, (await home.FindFieldPartner(caller, ct))?.FullName, before, gone, ct);
+            return result;
         }
 
         /// <summary>Whether the apartment is the caller's: added by them as a field partner, or with their number as contact number.</summary>
