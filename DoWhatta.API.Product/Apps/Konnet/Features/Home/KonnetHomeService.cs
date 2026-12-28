@@ -48,7 +48,7 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
 
     public sealed record PartnerLocation(int TaskId, int FieldPartnerId, string? FieldPartnerName, string Title, string Status, decimal Latitude, decimal Longitude);
 
-    public sealed record AdminCounts(int FieldPartnerCount, int ApartmentCount, int ApartmentPartnerCount, int BrandPartnerCount, int PendingApprovals);
+    public sealed record AdminCounts(int FieldPartnerCount, int ApartmentCount, int ApartmentPartnerCount, int BrandPartnerCount, int PendingApprovals, int ApartmentChangesNeedingAttention = 0);
 
     /// <summary>
     /// The admin dashboard: partner counts, today's task progress across partners, and today's task locations for the
@@ -111,7 +111,8 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
         IBookingRepository bookings,
         IBrandRepository brands,
         IEventRepository events,
-        IConfiguration? config = null) : IKonnetHomeService, IscopedService
+        IConfiguration? config = null,
+        IApartmentChangeRepository? apartmentChanges = null) : IKonnetHomeService, IscopedService
     {
         public const string Completed = "Completed";
         public const string Pending = "Pending";
@@ -216,7 +217,8 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
                 allApartments.Count,
                 allApartments.Select(a => KonnetCaller.PhoneKey(a.ContactNumber)).Where(k => k is not null).Distinct().Count(),
                 allBrands.Count,
-                allBrands.Count(b => string.Equals(b.Status, Pending, StringComparison.OrdinalIgnoreCase)));
+                allBrands.Count(b => string.Equals(b.Status, Pending, StringComparison.OrdinalIgnoreCase)),
+                apartmentChanges is null ? 0 : (await apartmentChanges.FindAllAsync(c => c.ReviewedAt == null, ct)).Count());
 
             var locations = today
                 .Where(t => t.Latitude.HasValue && t.Longitude.HasValue)
