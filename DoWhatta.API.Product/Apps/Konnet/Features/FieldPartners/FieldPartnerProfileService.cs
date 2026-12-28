@@ -27,6 +27,9 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.FieldPartners
         /// <summary>Sets Pending, Approved or Rejected. Callers must already have checked that the caller is an Admin.</summary>
         Task<FieldPartnerResponse> SetApprovalStatus(int id, string status, CancellationToken ct = default);
 
+        /// <summary>Sets Standard or Trusted (400 for anything else). Callers must already have checked that the caller is an Admin.</summary>
+        Task<FieldPartnerResponse> SetPartnerType(int id, string? partnerType, CancellationToken ct = default);
+
         /// <summary>Partners waiting for approval, oldest first, for the Admin's Approve Partners list.</summary>
         Task<List<PendingPartnerItem>> ListPending(CancellationToken ct = default);
 
@@ -56,7 +59,7 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.FieldPartners
     }
 
     /// <summary>One row of the Admin's Field Partners list. ProfilePhoto is a file id, shown as a picture on the row.</summary>
-    public sealed record AdminPartnerItem(int Id, string FullName, string? MobileNumber, string? City, string? VehicleType, string ApprovalStatus, string? ProfilePhoto);
+    public sealed record AdminPartnerItem(int Id, string FullName, string? MobileNumber, string? City, string? VehicleType, string ApprovalStatus, string? ProfilePhoto, string PartnerType = PartnerTypes.Standard);
 
     /// <summary>One row of the Approve Partners list. <c>Name</c> falls back to the mobile number when the partner has not entered a name.</summary>
     public sealed record PendingPartnerItem(int Id, string Name, string? City, string? MobileNumber, string ApprovalStatus);
@@ -74,7 +77,8 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.FieldPartners
         {
             nameof(FieldPartner.Id), nameof(FieldPartner.OrganizationId), nameof(FieldPartner.IsDeleted),
             nameof(FieldPartner.CreatedAt), nameof(FieldPartner.ModifiedAt), nameof(FieldPartner.ModifiedBy),
-            nameof(FieldPartner.ApprovalStatus)   // only the Admin approve / reject endpoints change it
+            nameof(FieldPartner.ApprovalStatus),  // only the Admin approve / reject endpoints change it
+            nameof(FieldPartner.PartnerType)      // only the Admin partner-type endpoint changes it
         };
 
         private static readonly Dictionary<string, PropertyInfo> Patchable = typeof(FieldPartner)
@@ -105,6 +109,15 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.FieldPartners
         {
             var partner = await repository.FindByIdAsync(id, ct) ?? throw new KeyNotFoundException($"Field partner {id} not found.");
             partner.ApprovalStatus = status;
+            return mapper.Map<FieldPartnerResponse>(await repository.UpdateAsync(partner, ct));
+        }
+
+        public async Task<FieldPartnerResponse> SetPartnerType(int id, string? partnerType, CancellationToken ct = default)
+        {
+            var type = PartnerTypes.Normalize(partnerType)
+                ?? throw new ValidationException($"Partner type must be {PartnerTypes.Standard} or {PartnerTypes.Trusted}.");
+            var partner = await repository.FindByIdAsync(id, ct) ?? throw new KeyNotFoundException($"Field partner {id} not found.");
+            partner.PartnerType = type;
             return mapper.Map<FieldPartnerResponse>(await repository.UpdateAsync(partner, ct));
         }
 
@@ -155,7 +168,7 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.FieldPartners
                     p.Id,
                     !string.IsNullOrWhiteSpace(p.FullName) ? p.FullName : (!string.IsNullOrWhiteSpace(p.MobileNumber) ? p.MobileNumber : $"Partner {p.Id}"),
                     p.MobileNumber, p.City, string.IsNullOrWhiteSpace(p.VehicleType) ? null : p.VehicleType, p.ApprovalStatus,
-                    string.IsNullOrWhiteSpace(p.ProfilePhoto) ? null : p.ProfilePhoto))
+                    string.IsNullOrWhiteSpace(p.ProfilePhoto) ? null : p.ProfilePhoto, PartnerTypes.Normalize(p.PartnerType) ?? PartnerTypes.Standard))
                 .ToList();
 
         private static string? Clean(string? v) => string.IsNullOrWhiteSpace(v) ? null : v.Trim();

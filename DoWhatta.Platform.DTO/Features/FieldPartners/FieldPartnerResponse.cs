@@ -41,6 +41,9 @@ namespace DoWhatta.Platform.DTO.Features.FieldPartners.Models
         /// <summary>Pending, Approved or Rejected.</summary>
         public string ApprovalStatus { get; set; } = "Approved";
 
+        /// <summary>Standard or Trusted. Trusted partners' apartments are listed without waiting for an Admin.</summary>
+        public string PartnerType { get; set; } = "Standard";
+
         public string? RCBook { get; set; }
 
         public string AccountHolderName { get; set; }

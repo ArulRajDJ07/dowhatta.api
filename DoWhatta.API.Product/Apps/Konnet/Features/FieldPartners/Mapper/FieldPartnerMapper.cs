@@ -9,7 +9,8 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.FieldPartners.Mapper
             public FieldPartnerMapper()
             {
                 CreateMap<AddFieldPartnerRequest, FieldPartner>();
-                CreateMap<FieldPartner, FieldPartnerResponse>();
+                CreateMap<FieldPartner, FieldPartnerResponse>()
+                    .ForMember(d => d.PartnerType, o => o.MapFrom(s => PartnerTypes.Normalize(s.PartnerType) ?? PartnerTypes.Standard));   // never blank
             }
         }
     }

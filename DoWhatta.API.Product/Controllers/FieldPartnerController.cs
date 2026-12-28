@@ -50,6 +50,20 @@ using Microsoft.AspNetCore.Authorization;
             return await profiles.SetApprovalStatus(id, status, ct);
         }
 
+        /// <summary>Body of PUT {id}/type.</summary>
+        public sealed class SetPartnerTypeRequest { public string? PartnerType { get; set; } }
+
+        /// <summary>
+        /// Makes a partner Standard or Trusted. Admin only. A Trusted partner's new apartments are approved at once; a Standard
+        /// partner's wait for an Admin. Only the partner's own later additions are affected: apartments already added keep their status.
+        /// </summary>
+        [HttpPut("{id:int}/type")]
+        public async Task<ActionResult<FieldPartnerResponse>> SetType(int id, [FromBody] SetPartnerTypeRequest request, CancellationToken ct)
+        {
+            if (NotAdmin("Only an Admin can change a field partner's type.") is { } refused) return refused;
+            return await profiles.SetPartnerType(id, request.PartnerType, ct);
+        }
+
         /// <summary>Partners waiting for approval (id, name or mobile number, city). Admin only.</summary>
         [HttpGet("pending")]
         public async Task<ActionResult<List<PendingPartnerItem>>> Pending(CancellationToken ct)

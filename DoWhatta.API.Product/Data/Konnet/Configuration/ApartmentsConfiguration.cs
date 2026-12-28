@@ -51,6 +51,7 @@ namespace DoWhatta.API.Product.Data.Konnet.Configuration
         builder.Property(x => x.SecurityProtocols);
 
             builder.Property(x => x.FieldPartnerID);
+            builder.Property(x => x.ApprovalStatus).HasMaxLength(20);
 
             builder.Property(x => x.State).HasMaxLength(100);
 

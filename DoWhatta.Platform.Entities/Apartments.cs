@@ -41,5 +41,11 @@ namespace DoWhatta.Platform.Entities
         public int? TotalHouseholds { get; set; }
         /// <summary>Comma-separated ids of uploaded photo files (api/product/files), at most 10.</summary>
         public string? Photos { get; set; }
+        /// <summary>
+        /// Pending (added by a Standard field partner, waiting for an Admin), Approved or Rejected. Only Approved apartments can be
+        /// listed. Set by the server when the apartment is added and by the Admin approve and reject endpoints, never by the request.
+        /// </summary>
+        [MaxLength(20)]
+        public string ApprovalStatus { get; set; } = ApprovalStatuses.Approved;
     }
 }
