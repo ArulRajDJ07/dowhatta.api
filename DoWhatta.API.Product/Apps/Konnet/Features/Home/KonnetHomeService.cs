@@ -91,7 +91,7 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
         /// </summary>
         Task<List<HomeBooking>> MyBookings(KonnetCaller caller, CancellationToken ct = default);
 
-        /// <summary>Apartments whose latest availability has listing on and is not suspended.</summary>
+        /// <summary>Apartments whose latest availability has listing on and is not suspended, and that an Admin (or a Trusted partner's add) has approved.</summary>
         Task<List<Apartments>> ListedApartments(CancellationToken ct = default);
 
         /// <summary>Apartments that are the caller's: added by them as field partner, or with their number as contact.</summary>
@@ -308,6 +308,7 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
             return (await WithListing(all, ct))
                 .Where(a => a.IsListingEnabled && !a.IsSuspended)
                 .Select(a => all.First(x => x.Id == a.Id))
+                .Where(a => a.ApprovalStatus == ApprovalStatuses.Approved)
                 .ToList();
         }
 

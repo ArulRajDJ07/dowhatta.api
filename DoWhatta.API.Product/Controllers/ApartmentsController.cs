@@ -5,6 +5,7 @@ using DoWhatta.API.Product.Apps.Konnet.Features.Home;
 using DoWhatta.API.Product.Data.Konnet.Repositories.Interfaces;
 using DoWhatta.API.Product.Apps.Konnet.Features.Apartmentss.Query;
 using DoWhatta.Platform.DTO.Features.Apartmentss.Models;
+using DoWhatta.Platform.Entities;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 
@@ -92,9 +93,47 @@ using Microsoft.AspNetCore.Authorization;
             var created = await mediator.Send(new AddApartmentsCommand(request));
             if (partner is null || created is null) return created!;
 
+            // A Standard field partner's apartment waits for an Admin before it can be listed. A Trusted (and approved) partner's
+            // and an Admin's is approved at once. The status comes from the server, never from the request.
+            var status = NeedsApproval(caller, partner) ? ApprovalStatuses.Pending : ApprovalStatuses.Approved;
             var entity = await apartments.FindByIdAsync(created.Id, ct);
-            if (entity is null || entity.FieldPartnerID == partner.Id) return created;
+            if (entity is null || (entity.FieldPartnerID == partner.Id && entity.ApprovalStatus == status)) return created;
             entity.FieldPartnerID = partner.Id;
+            entity.ApprovalStatus = status;
+            return mapper.Map<ApartmentsResponse>(await apartments.UpdateAsync(entity, ct));
+        }
+
+        /// <summary>True when an apartment added by this caller must wait for Admin approval: a field partner who is not an Admin and not Trusted and Approved.</summary>
+        public static bool NeedsApproval(KonnetCaller caller, FieldPartner partner) =>
+            !caller.IsAdmin
+            && !(string.Equals(partner.PartnerType, PartnerTypes.Trusted, StringComparison.OrdinalIgnoreCase)
+                 && string.Equals(partner.ApprovalStatus, ApprovalStatuses.Approved, StringComparison.OrdinalIgnoreCase));
+
+        /// <summary>Apartments waiting for approval, oldest first. Admin only.</summary>
+        [HttpGet("pending")]
+        public async Task<ActionResult<List<ApartmentsResponse>>> Pending(CancellationToken ct)
+        {
+            if (!KonnetCaller.From(User).IsAdmin)
+                return Problem("Only an Admin can see apartments waiting for approval.", statusCode: StatusCodes.Status403Forbidden, title: "Forbidden");
+            return mapper.Map<List<ApartmentsResponse>>(
+                (await apartments.FindAllAsync(a => !a.IsDeleted && a.ApprovalStatus == ApprovalStatuses.Pending, ct)).OrderBy(a => a.Id).ToList());
+        }
+
+        /// <summary>Approves an apartment so it can be listed. Admin only.</summary>
+        [HttpPost("{id:int}/approve")]
+        public Task<ActionResult<ApartmentsResponse>> Approve(int id, CancellationToken ct) => SetStatus(id, ApprovalStatuses.Approved, ct);
+
+        /// <summary>Rejects an apartment; it cannot be listed. Admin only.</summary>
+        [HttpPost("{id:int}/reject")]
+        public Task<ActionResult<ApartmentsResponse>> Reject(int id, CancellationToken ct) => SetStatus(id, ApprovalStatuses.Rejected, ct);
+
+        private async Task<ActionResult<ApartmentsResponse>> SetStatus(int id, string status, CancellationToken ct)
+        {
+            if (!KonnetCaller.From(User).IsAdmin)
+                return Problem("Only an Admin can approve or reject apartments.", statusCode: StatusCodes.Status403Forbidden, title: "Forbidden");
+            var entity = (await apartments.FindAllAsync(a => a.Id == id && !a.IsDeleted, ct)).FirstOrDefault();
+            if (entity is null) return NotFound();
+            entity.ApprovalStatus = status;
             return mapper.Map<ApartmentsResponse>(await apartments.UpdateAsync(entity, ct));
         }
 

@@ -44,5 +44,8 @@
         public int? TotalHouseholds { get; set; }
 
         public string? Photos { get; set; }
+
+        /// <summary>Pending, Approved or Rejected. Only Approved apartments can be listed.</summary>
+        public string ApprovalStatus { get; set; } = "Approved";
         }
     }

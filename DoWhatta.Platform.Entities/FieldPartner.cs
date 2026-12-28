@@ -63,6 +63,13 @@ namespace DoWhatta.Platform.Entities
         [MaxLength(20)]
         public string ApprovalStatus { get; set; } = ApprovalStatuses.Pending;
 
+        /// <summary>
+        /// Standard (default) or Trusted, see <see cref="PartnerTypes"/>. Set only by the Admin partner-type endpoint; a partner
+        /// cannot change it through PATCH me.
+        /// </summary>
+        [MaxLength(20)]
+        public string PartnerType { get; set; } = PartnerTypes.Standard;
+
         /// <summary>File id (see api/product/files) of the PAN card. Optional: partners registered before it was asked for have none.</summary>
         [MaxLength(500)]
         public string? PanCard { get; set; }
