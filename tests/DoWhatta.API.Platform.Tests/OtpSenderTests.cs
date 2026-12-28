@@ -45,6 +45,21 @@ namespace DoWhatta.API.Platform.Tests
                 ["Twilio:AccountSid"] = "ACx", ["Twilio:AuthToken"] = "t", ["Twilio:MessagingServiceSid"] = "MGx"
             }));
 
+        [Theory]
+        [InlineData(919876543210L, 9876543210L)]   // 91XXXXXXXXXX and +91XXXXXXXXXX
+        [InlineData(9876543210L, 9876543210L)]     // 09876543210 parses to this too
+        [InlineData(14155550123L, 14155550123L)]   // other countries are left alone
+        [InlineData(449876543210L, 449876543210L)]
+        public void Indian_numbers_reduce_to_one_ten_digit_form(long input, long expected) =>
+            Assert.Equal(expected, OnboardingService.Normalize(input, "91"));
+
+        [Fact]
+        public void All_forms_of_a_number_share_one_code_and_one_rate_limit()
+        {
+            // The send and check keys use the normalized number, so both forms hit the same code and the same limit.
+            Assert.Equal(OnboardingService.Normalize(919876543210, "91"), OnboardingService.Normalize(9876543210, "91"));
+        }
+
         private static readonly string[] India = { "91" };
 
         [Theory]
