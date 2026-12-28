@@ -93,7 +93,9 @@ namespace DoWhatta.API.Features.Onboarding
         {
             var section = config.GetSection(TwilioSettings.SectionName);
             services.Configure<TwilioSettings>(section);
-            if (section.Get<TwilioSettings>()?.IsConfigured == true)
+            // Sms:Provider picks the sender: "Twilio" (default) or "Log" (log only). Add a provider by adding an IOtpSender and a case here.
+            var provider = config["Sms:Provider"] ?? "Twilio";
+            if (!provider.Equals("Log", StringComparison.OrdinalIgnoreCase) && section.Get<TwilioSettings>()?.IsConfigured == true)
             {
                 services.AddHttpClient<IOtpSender, TwilioOtpSender>(c => c.Timeout = TimeSpan.FromSeconds(15));
             }

@@ -31,7 +31,7 @@ namespace DoWhatta.API.Features.Onboarding
 
     public interface IOnboardingService
     {
-        Task<SendOtpResponse> SendOtp(SendOtpRequest request, CancellationToken ct = default);
+        Task<SendOtpResponse> SendOtp(SendOtpRequest request, string? clientIp = null, CancellationToken ct = default);
         Task<VerifyOtpResponse> VerifyOtp(VerifyOtpRequest request, CancellationToken ct = default);
     }
 
@@ -49,14 +49,16 @@ namespace DoWhatta.API.Features.Onboarding
         IUserPasswordService passwords,
         IUserTokenIssuer tokens,
         IOptions<OnboardingSettings> options,
+        IOptions<TwilioSettings> twilio,
         IHostEnvironment environment) : IOnboardingService, IscopedService
     {
         private readonly OnboardingSettings _settings = options.Value;
 
-        public async Task<SendOtpResponse> SendOtp(SendOtpRequest request, CancellationToken ct = default)
+        public async Task<SendOtpResponse> SendOtp(SendOtpRequest request, string? clientIp = null, CancellationToken ct = default)
         {
             var phone = CheckPhone(request.PhoneNumber);
-            var code = await otps.Issue(phone, ct);
+            CheckCountry(phone, _settings.AllowedCountryCodes, twilio.Value.DefaultCountryCode);
+            var code = await otps.Issue(phone, clientIp, ct);
             await sender.Send(phone, code, ct);
             var devCode = environment.IsDevelopment() && _settings.ReturnCodeInResponse ? code : null;
             return new SendOtpResponse(_settings.CodeLifetimeSeconds, _settings.ResendAfterSeconds, devCode);
@@ -112,6 +114,27 @@ namespace DoWhatta.API.Features.Onboarding
             var role = (await roles.ListByProduct(productId, ct))
                 .FirstOrDefault(r => string.Equals(r.RoleKey, roleKey.Trim(), StringComparison.OrdinalIgnoreCase));
             return role ?? throw new ValidationException($"Product {productId} has no role '{roleKey}'.");
+        }
+
+        /// <summary>
+        /// Only numbers from allowed countries get a text (default +91 only), so a public form can't be used to send
+        /// SMS abroad at higher prices. 10-digit numbers count as the default country; Indian mobiles start 6-9.
+        /// </summary>
+        public static void CheckCountry(long phone, IReadOnlyCollection<string> allowed, string defaultCountryCode)
+        {
+            var digits = phone.ToString();
+            var codes = allowed.Select(c => c.Trim().TrimStart('+')).Where(c => c.Length > 0).ToList();
+            string? country; string national;
+            if (digits.Length == 10) { country = defaultCountryCode.TrimStart('+'); national = digits; }
+            else
+            {
+                country = codes.OrderByDescending(c => c.Length).FirstOrDefault(c => digits.StartsWith(c));
+                national = country is null ? digits : digits[country.Length..];
+            }
+            if (country is null || !codes.Contains(country))
+                throw new ValidationException($"Codes can only be sent to numbers from: {string.Join(", ", codes.Select(c => "+" + c))}.");
+            if (country == "91" && (national.Length != 10 || national[0] < '6'))
+                throw new ValidationException("Enter a valid 10-digit Indian mobile number.");
         }
 
         private static long CheckPhone(long? phone)

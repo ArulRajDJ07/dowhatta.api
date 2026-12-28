@@ -25,6 +25,15 @@ namespace DoWhatta.API.Features.Onboarding
         /// </summary>
         public List<string> SelfRegistrationRoles { get; set; } = new();
 
+        /// <summary>Codes one client IP address can request per hour. Cost guard: a public form can otherwise be used to run up SMS charges. 0 turns it off.</summary>
+        public int MaxSendsPerIpPerHour { get; set; } = 30;
+
+        /// <summary>Codes sent in total per UTC day, across all numbers. A circuit breaker on SMS spend. 0 turns it off.</summary>
+        public int DailySendCap { get; set; } = 1000;
+
+        /// <summary>Country calling codes that may receive a code. Default: India only. 10-digit numbers count as Twilio:DefaultCountryCode.</summary>
+        public List<string> AllowedCountryCodes { get; set; } = new() { "91" };
+
         /// <summary>
         /// Development only: return the code in the send response, for testing without an SMS provider.
         /// Ignored outside the Development environment.

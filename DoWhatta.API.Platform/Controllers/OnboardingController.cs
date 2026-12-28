@@ -16,7 +16,7 @@ namespace DoWhatta.API.Controllers
         {
             try
             {
-                return await service.SendOtp(request, ct);
+                return await service.SendOtp(request, HttpContext.Connection.RemoteIpAddress?.ToString(), ct);
             }
             catch (OtpRateLimitException ex)
             {
