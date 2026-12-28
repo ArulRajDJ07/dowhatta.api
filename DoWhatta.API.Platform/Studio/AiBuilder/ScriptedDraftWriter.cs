@@ -168,7 +168,7 @@ namespace DoWhatta.API.Studio.AiBuilder
                     Add(AiDraftItemKind.AddField, null, $"Column: {label}.",
                         new FieldProposal(null, "changes-list", label, property, type, false, null, null, null, null, ++order, 12));
                 Col("Apartment", "apartmentName");
-                Col("What changed", "kind");
+                Col("What changed", "summary");
                 Col("Changed by", "changedByName");
                 Col("Role", "changedByRole");
                 Col("When", "changedAt", "DateTime");

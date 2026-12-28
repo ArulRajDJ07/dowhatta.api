@@ -154,6 +154,7 @@ namespace DoWhatta.API.Platform.Tests
             Assert.DoesNotContain(proposal.Validation.Warnings, w => w.Code is "DRAFT_ENTITY_UNKNOWN" or "DRAFT_FIELD_UNBOUND");
             var workflow = proposal.Items.Single(i => i.Kind == AiDraftItemKind.SetWorkflow).Payload.GetProperty("workflowJson").GetString()!;
             Assert.Contains("/api/product/konnet/apartment-changes/{{Row.id}}/review", workflow);
+            Assert.Contains(proposal.Items, i => i.Kind == AiDraftItemKind.AddField && i.Payload.GetProperty("entityFieldName").GetString() == "summary");
             Assert.Equal(new DesignChatParent("menu", null, 4), proposal.Items.Single(i => i.Kind == AiDraftItemKind.AddMenuItem).Parent);
             Assert.Contains(proposal.Items, i => i.Kind == AiDraftItemKind.GrantRoleAccess);
         }
