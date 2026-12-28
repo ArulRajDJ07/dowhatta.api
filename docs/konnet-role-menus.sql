@@ -11,12 +11,18 @@
       and NEW as editable: apartments/add and apartments/{id}/edit.
       The only rows removed are Admin's whole-feature permission rows for availability, brand-promotion, partner-tasks, brand-partner and
       apartment-listings (after the page rows that replace them are added). No data row, page or menu is deleted. Undo restores them.
-   2. Admin can add apartments: an "Add apartment" button at the top of Admin's Apartments page (admin/apartments) and an
-      "Add apartment" entry in the Admin menu, both opening apartments/add, the Field Partner's form. The API already lets an Admin
+   2. Admin can add apartments: an "Add apartment" button at the top of Admin's Apartments page (admin/apartments) and the shared
+      "Add apartment" menu entry (APARTMENTS, step 4; Admin may open the page now), both opening apartments/add, the Field Partner's form. The API already lets an Admin
       save it; the apartment is not linked to a Field Partner (FieldPartnerID stays 0), the owner's number is its contact number.
    3. "My profile" for Admin, Apartment Partner and Brand Partner: page account/profile (one field, "Your name", loaded from
       GET api/product/profile/me and saved with PUT api/product/profile/me/name) and a "My profile" entry in each role's category
       on Mobile, unless that category already has one. Needs the AddProfileDisplayName migration (docs/migrations) applied first.
+   4. Categories, from metadata and shared by all roles: OVERVIEW, PEOPLE, APARTMENTS, WORK, PROMOTIONS, ACCOUNT (Mobile). Each page has ONE
+      menu row, moved (ParentId, DisplayOrder updated) into its category; every role sees only the rows whose page it may open, so an
+      Admin and a Field Partner share "Add apartment" and nobody sees a partner's section. The role-named categories (Admin, Field Partner,
+      Apartment Partner, Brand Partner) are left in place, now empty (the web hides empty categories). A second menu row for a page already
+      moved is switched off (IsVisible = 0), not deleted. Admin's old "My profile" (admin/profile, the photo) is renamed "Profile photo"
+      so Admin has "My profile" (the name) once. Another product sets its own categories the same way.
    After the run: publish Konnet (POST api/studio/publishing/publish/{productId}), then move the org's pin if it is pinned.
    The web lists a page once, in the category named like the user's role (web PR), so no menu rows need removing for that. */
 SET XACT_ABORT ON;
@@ -76,18 +82,6 @@ IF NOT EXISTS (SELECT 1 FROM dbo.PageField WHERE PageSectionId = @AddSection AND
   INSERT dbo.PageField (PageSectionId, FieldName, FieldType, EntityFieldName, Value, DisplayOrder, IsRequired, IsVisible, IsReadOnly, Row, Width, IsActive, IsDeleted, CreatedAt)
   VALUES (@AddSection, N'Add apartment', 60, 'AddApartment', N'apartments/add', 1, 0, 1, 1, 1, 12, 1, 0, @Now);
 
-/* 2b. "Add apartment" in the Admin menu, Mobile (3), under the Admin category, after the Apartments entry. */
-DECLARE @AdminCat TABLE (Id int, Platform int, NavigationGroup nvarchar(256));
-INSERT @AdminCat SELECT Id, Platform, NavigationGroup FROM dbo.ProductNavigation
-  WHERE ProductId = @ProductId AND Name = 'Admin' AND NavigationType = 1 AND Platform = 3 AND IsDeleted = 0;
-INSERT dbo.ProductNavigation (ProductId, Platform, ParentId, NavigationType, NavigationGroup, Name, Icon, Route, DisplayOrder, IsVisible, IsActive,
-                              ProductFeatureId, FeaturePageId, IsDeleted, CreatedAt)
-SELECT @ProductId, c.Platform, c.Id, 2, c.NavigationGroup, N'Add apartment', N'building', 'apartments/add',
-       ISNULL((SELECT MAX(x.DisplayOrder) FROM dbo.ProductNavigation x WHERE x.ParentId = c.Id AND x.IsDeleted = 0), 0) + 1, 1, 1,
-       @AddAptFeature, @AddAptPage, 0, @Now
-FROM @AdminCat c
-WHERE NOT EXISTS (SELECT 1 FROM dbo.ProductNavigation x WHERE x.ParentId = c.Id AND x.Route = 'apartments/add' AND x.IsDeleted = 0);
-
 /* 3. My profile (saved name) for Admin, Apartment Partner, Brand Partner. */
 IF NOT EXISTS (SELECT 1 FROM dbo.FeaturePage WHERE ProductFeatureId = @HomeFeature AND Slug = 'account/profile' AND IsDeleted = 0)
   INSERT dbo.FeaturePage (ProductFeatureId, Slug, PageTitle, Description, EntityName, DisplayOrder, IsVisible, IsPublic, ShowInMenu, RequiresApproval,
@@ -111,22 +105,52 @@ FROM dbo.ProductRole r
 WHERE r.ProductId = @ProductId AND r.IsDeleted = 0 AND r.RoleKey IN ('Admin', 'ApartmentPartner', 'BrandPartner')
   AND NOT EXISTS (SELECT 1 FROM dbo.ProductRoleAccess x WHERE x.ProductRoleId = r.Id AND x.ProductFeatureId = @HomeFeature AND x.FeaturePageId = @ProfilePage);
 
-/* the entry, in each role's own category on Mobile, unless that category already has a "My profile" */
-INSERT dbo.ProductNavigation (ProductId, Platform, ParentId, NavigationType, NavigationGroup, Name, Icon, Route, DisplayOrder, IsVisible, IsActive,
-                              ProductFeatureId, FeaturePageId, IsDeleted, CreatedAt)
-SELECT @ProductId, c.Platform, c.Id, 2, c.NavigationGroup, N'My profile', N'user', 'account/profile',
-       ISNULL((SELECT MAX(x.DisplayOrder) FROM dbo.ProductNavigation x WHERE x.ParentId = c.Id AND x.IsDeleted = 0), 0) + 1, 1, 1,
-       @HomeFeature, @ProfilePage, 0, @Now
-FROM dbo.ProductNavigation c
-WHERE c.ProductId = @ProductId AND c.NavigationType = 1 AND c.Platform = 3 AND c.IsDeleted = 0 AND c.Name IN ('Admin', 'Apartment Partner', 'Brand Partner')
-  AND NOT EXISTS (SELECT 1 FROM dbo.ProductNavigation x WHERE x.ParentId = c.Id AND x.IsDeleted = 0 AND (x.Name = N'My profile' OR x.Route = 'account/profile'));
+/* the new "My profile" row (Mobile); step 4 puts it into ACCOUNT */
+IF NOT EXISTS (SELECT 1 FROM dbo.ProductNavigation WHERE ProductId = @ProductId AND Platform = 3 AND Route = 'account/profile' AND IsDeleted = 0)
+  INSERT dbo.ProductNavigation (ProductId, Platform, ParentId, NavigationType, NavigationGroup, Name, Icon, Route, DisplayOrder, IsVisible, IsActive,
+                                ProductFeatureId, FeaturePageId, IsDeleted, CreatedAt)
+  SELECT TOP 1 @ProductId, 3, NULL, 2, c.NavigationGroup, N'My profile', N'user', 'account/profile', 0, 1, 1, @HomeFeature, @ProfilePage, 0, @Now
+  FROM dbo.ProductNavigation c WHERE c.ProductId = @ProductId AND c.Platform = 3 AND c.NavigationType = 1 AND c.IsDeleted = 0 ORDER BY c.Id;
+
+/* 4. Categories (Mobile = 3): create what is missing, then move each page's one menu row into its category. */
+DECLARE @Cats TABLE (Name nvarchar(256), Icon nvarchar(100), Ord int);
+INSERT @Cats VALUES (N'OVERVIEW', N'home', 10), (N'PEOPLE', N'users', 20), (N'APARTMENTS', N'building', 30), (N'WORK', N'tasks', 40), (N'PROMOTIONS', N'bullhorn', 50), (N'ACCOUNT', N'user', 90);
+INSERT dbo.ProductNavigation (ProductId, Platform, ParentId, NavigationType, NavigationGroup, Name, Icon, Route, DisplayOrder, IsVisible, IsActive, IsDeleted, CreatedAt)
+SELECT @ProductId, 3, NULL, 1, (SELECT TOP 1 NavigationGroup FROM dbo.ProductNavigation WHERE ProductId = @ProductId AND Platform = 3 AND NavigationType = 1 AND IsDeleted = 0 ORDER BY Id),
+       c.Name, c.Icon, NULL, c.Ord, 1, 1, 0, @Now
+FROM @Cats c
+WHERE NOT EXISTS (SELECT 1 FROM dbo.ProductNavigation x WHERE x.ProductId = @ProductId AND x.Platform = 3 AND x.NavigationType = 1 AND x.Name = c.Name AND x.IsDeleted = 0);
+
+DECLARE @Place TABLE (Route nvarchar(256), Category nvarchar(256), Ord int);
+INSERT @Place VALUES
+ ('home/field-partner', 'OVERVIEW', 1), ('home/apartment-partner', 'OVERVIEW', 2), ('admin/dashboard', 'OVERVIEW', 3), ('brand/dashboard', 'OVERVIEW', 4), ('availability/forecast', 'OVERVIEW', 5),
+ ('field-partners', 'PEOPLE', 1), ('admin/approvals', 'PEOPLE', 2),
+ ('admin/apartments', 'APARTMENTS', 1), ('apartments', 'APARTMENTS', 2), ('apartments/add', 'APARTMENTS', 3), ('availability', 'APARTMENTS', 4), ('availability/bookings', 'APARTMENTS', 5),
+ ('tasks', 'WORK', 1), ('map', 'WORK', 2), ('admin/tasks', 'WORK', 3), ('admin/bookings', 'WORK', 4),
+ ('promote', 'PROMOTIONS', 1), ('promote/post', 'PROMOTIONS', 2), ('promote/requests', 'PROMOTIONS', 3),
+ ('profile', 'ACCOUNT', 1), ('admin/profile', 'ACCOUNT', 2), ('account/profile', 'ACCOUNT', 3);
+
+/* one row per page: the lowest Id stays and moves; any other row of the same route is switched off */
+UPDATE n SET n.IsVisible = 0, n.ModifiedAt = @Now
+FROM dbo.ProductNavigation n JOIN @Place p ON p.Route = n.Route
+WHERE n.ProductId = @ProductId AND n.Platform = 3 AND n.NavigationType = 2 AND n.IsDeleted = 0 AND n.IsVisible = 1
+  AND n.Id > (SELECT MIN(m.Id) FROM dbo.ProductNavigation m WHERE m.ProductId = @ProductId AND m.Platform = 3 AND m.NavigationType = 2 AND m.IsDeleted = 0 AND m.Route = n.Route);
+UPDATE n SET n.ParentId = c.Id, n.DisplayOrder = p.Ord, n.ModifiedAt = @Now
+FROM dbo.ProductNavigation n
+JOIN @Place p ON p.Route = n.Route
+JOIN dbo.ProductNavigation c ON c.ProductId = @ProductId AND c.Platform = 3 AND c.NavigationType = 1 AND c.Name = p.Category AND c.IsDeleted = 0
+WHERE n.ProductId = @ProductId AND n.Platform = 3 AND n.NavigationType = 2 AND n.IsDeleted = 0 AND n.IsVisible = 1
+  AND (ISNULL(n.ParentId, 0) <> c.Id OR n.DisplayOrder <> p.Ord);
+/* Admin has two profile rows: the photo one is renamed, so "My profile" is the name */
+UPDATE dbo.ProductNavigation SET Name = N'Profile photo', ModifiedAt = @Now
+WHERE ProductId = @ProductId AND Platform = 3 AND Route = 'admin/profile' AND Name = N'My profile' AND IsDeleted = 0;
 
 COMMIT;
 
 /* AFTER */
 SELECT 'after' AS [When], f.Code, a.FeaturePageId, a.CanEdit FROM dbo.ProductRoleAccess a JOIN @Feature f ON f.Id = a.ProductFeatureId WHERE a.ProductRoleId = @Admin;
-SELECT n.Id, g.Name AS [Group], n.Name, n.Route FROM dbo.ProductNavigation n JOIN dbo.ProductNavigation g ON g.Id = n.ParentId
-WHERE n.ProductId = @ProductId AND n.Route IN ('apartments/add', 'account/profile') AND n.IsDeleted = 0;
+SELECT g.DisplayOrder AS CatOrder, g.Name AS [Category], n.DisplayOrder, n.Name, n.Route, n.IsVisible FROM dbo.ProductNavigation n JOIN dbo.ProductNavigation g ON g.Id = n.ParentId
+WHERE n.ProductId = @ProductId AND n.Platform = 3 AND n.NavigationType = 2 AND n.IsDeleted = 0 ORDER BY g.DisplayOrder, n.DisplayOrder;
 GO
 
 /* ---------- Undo (run by hand) ----------
@@ -144,10 +168,12 @@ DELETE a FROM dbo.ProductRoleAccess a JOIN dbo.ProductFeature f ON f.Id = a.Prod
 WHERE a.ProductRoleId = @Admin AND f.ProductId = @ProductId AND p.IsDeleted = 0
   AND p.Slug IN ('availability/forecast', 'availability/bookings/{id}', 'promote/requests', 'promote/requests/{id}', 'tasks/add', 'tasks/{id}', 'apartments/add', 'apartments/{id}/edit')
   AND a.Id NOT IN (/* AccessId values of the 'before' output */ 0);
+-- Categories: put each row back from the 'before' menu output (ParentId, DisplayOrder, IsVisible), run the menu SELECT of the precheck BEFORE the script and keep it.
+-- The categories this script created (OVERVIEW, PEOPLE, APARTMENTS, WORK, PROMOTIONS, ACCOUNT) are switched off:
+UPDATE dbo.ProductNavigation SET IsDeleted = 1 WHERE ProductId = @ProductId AND Platform = 3 AND NavigationType = 1 AND Name IN (N'OVERVIEW', N'PEOPLE', N'APARTMENTS', N'WORK', N'PROMOTIONS', N'ACCOUNT') AND CreatedAt >= '2026-12-28';
+UPDATE dbo.ProductNavigation SET Name = N'My profile' WHERE ProductId = @ProductId AND Platform = 3 AND Route = 'admin/profile' AND Name = N'Profile photo';
 -- Menus, button, profile page: switched off (soft), nothing erased
 UPDATE dbo.ProductNavigation SET IsDeleted = 1 WHERE ProductId = @ProductId AND Route IN ('account/profile') AND Platform = 3 AND CreatedAt >= '2026-12-28';
-UPDATE n SET n.IsDeleted = 1 FROM dbo.ProductNavigation n JOIN dbo.ProductNavigation g ON g.Id = n.ParentId
-  WHERE n.ProductId = @ProductId AND n.Route = 'apartments/add' AND g.Name = 'Admin' AND n.Platform = 3 AND n.CreatedAt >= '2026-12-28';
 UPDATE f SET f.IsDeleted = 1 FROM dbo.PageField f JOIN dbo.PageSection s ON s.Id = f.PageSectionId JOIN dbo.FeaturePage p ON p.Id = s.FeaturePageId
   WHERE f.EntityFieldName = 'AddApartment' AND p.Slug = 'admin/apartments';
 UPDATE dbo.FeaturePage SET IsDeleted = 1 WHERE Slug = 'account/profile';
