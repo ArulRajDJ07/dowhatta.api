@@ -6,7 +6,9 @@
    Needs the API with PRs 96 and 97 and both migrations (AddPartnerTypeApartmentApproval, AddApartmentChange) deployed
    BEFORE the snapshot made after this script is published, or the screens call missing endpoints.
    Who can open them: Admin only (a role access row on each new feature, which closes the pages to every other role).
-   Menus: Portal, under the Admin category. Mobile menus are not added. Undo: 02-konnet-admin-apartment-screens-revert.sql. */
+   Menus: Portal, under the Admin category, and Mobile, in the shared APARTMENTS category (each role sees only the rows whose
+   page it may open, so only Admin gets them). The Admin home gets a tile "Apartment changes" (the count needing attention)
+   that opens the list. Undo: 02-konnet-admin-apartment-screens-revert.sql. */
 SET XACT_ABORT ON;
 SET NOCOUNT ON;
 SET QUOTED_IDENTIFIER ON;
@@ -20,6 +22,8 @@ DECLARE @PortalAdmin int = (SELECT TOP 1 Id FROM dbo.ProductNavigation WHERE Pro
 IF @PortalAdmin IS NULL THROW 50003, 'The portal Admin menu category is missing (run konnet-admin-screens.sql first)', 1;
 DECLARE @PartnerSection int = (SELECT TOP 1 s.Id FROM dbo.PageSection s JOIN dbo.FeaturePage p ON p.Id = s.FeaturePageId JOIN dbo.ProductFeature f ON f.Id = p.ProductFeatureId
                                WHERE f.ProductId = @ProductId AND s.IsDeleted = 0 AND s.WorkflowJson LIKE '%/api/product/konnet/partners"%' AND s.WorkflowJson LIKE '%"bindAs":"list"%' ORDER BY s.Id);
+DECLARE @MobileApartments int = (SELECT TOP 1 Id FROM dbo.ProductNavigation WHERE ProductId = @ProductId AND Platform = 3 AND NavigationType = 1 AND Name = 'APARTMENTS' AND IsDeleted = 0 ORDER BY Id);
+IF @MobileApartments IS NULL THROW 50008, 'The mobile APARTMENTS menu category is missing (run konnet-role-menus.sql first)', 1;
 IF @PartnerSection IS NULL THROW 50004, 'The Admin field partner list section is missing', 1;
 IF ISJSON((SELECT WorkflowJson FROM dbo.PageSection WHERE Id = @PartnerSection)) <> 1 THROW 50005, 'The field partner list workflow is not valid JSON', 1;
 
@@ -77,6 +81,11 @@ BEGIN
         INSERT dbo.ProductNavigation (ProductId, Platform, ParentId, NavigationType, NavigationGroup, Name, Icon, Route, DisplayOrder, IsVisible, IsActive, ProductFeatureId, FeaturePageId, CreatedAt, IsDeleted)
         VALUES (@ProductId, 2, @PortalAdmin, 2, 2, @MenuName, @MenuIcon, @Slug, @MenuOrder, 1, 1, @Feature, @Page, @Now, 0);
 
+    /* Menu: mobile, in the shared APARTMENTS category */
+    IF NOT EXISTS (SELECT 1 FROM dbo.ProductNavigation WHERE ProductId = @ProductId AND Platform = 3 AND Route = @Slug AND IsDeleted = 0)
+        INSERT dbo.ProductNavigation (ProductId, Platform, ParentId, NavigationType, NavigationGroup, Name, Icon, Route, DisplayOrder, IsVisible, IsActive, ProductFeatureId, FeaturePageId, CreatedAt, IsDeleted)
+        VALUES (@ProductId, 3, @MobileApartments, 2, 2, @MenuName, @MenuIcon, @Slug, @MenuOrder - 90, 1, 1, @Feature, @Page, @Now, 0);
+
     /* Access: Admin only. A page that a role is attached to is closed to every other role. */
     IF NOT EXISTS (SELECT 1 FROM dbo.ProductRoleAccess WHERE ProductRoleId = @AdminRole AND ProductFeatureId = @Feature AND FeaturePageId IS NULL)
         INSERT dbo.ProductRoleAccess (ProductRoleId, ProductFeatureId, FeaturePageId, CanEdit, CreatedAt) VALUES (@AdminRole, @Feature, NULL, 1, @Now);
@@ -115,6 +124,15 @@ IF @PartnerWf NOT LIKE N'%"key":"make-trusted"%'  SET @PartnerWf = JSON_MODIFY(@
 IF @PartnerWf NOT LIKE N'%"key":"make-standard"%' SET @PartnerWf = JSON_MODIFY(@PartnerWf, 'append $.rowActions', JSON_QUERY(@Standard));
 IF ISJSON(@PartnerWf) <> 1 THROW 50007, 'The partner list workflow would not be valid JSON; nothing was changed', 1;
 UPDATE dbo.PageSection SET WorkflowJson = @PartnerWf, ModifiedAt = @Now WHERE Id = @PartnerSection AND WorkflowJson <> @PartnerWf;
+
+/* Admin home: a tile with the number of changes needing attention, opening the list. Added to the "Partners" tiles section (Tiles 7). */
+DECLARE @AdminFeature int = (SELECT Id FROM dbo.ProductFeature WHERE ProductId = @ProductId AND FeatureCode = 'admin-dashboard' AND IsDeleted = 0);
+DECLARE @TilesSection int = (SELECT TOP 1 s.Id FROM dbo.PageSection s JOIN dbo.FeaturePage p ON p.Id = s.FeaturePageId
+                             WHERE p.ProductFeatureId = @AdminFeature AND p.Slug = 'admin/dashboard' AND s.PageTitle = 'Partners' AND s.LayoutTemplate = 7 AND s.IsDeleted = 0 ORDER BY s.Id);
+IF @TilesSection IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.PageField WHERE PageSectionId = @TilesSection AND EntityFieldName = 'ApartmentChangesTile' AND IsDeleted = 0)
+    INSERT dbo.PageField (PageSectionId, FieldName, FieldType, Placeholder, EntityFieldName, Tooltip, Value, DisplayOrder, IsRequired, IsVisible, IsReadOnly, Row, Width, IsActive, CreatedAt, IsDeleted)
+    VALUES (@TilesSection, N'Apartment changes', 60, 'fas fa-edit', 'ApartmentChangesTile', '{counts.apartmentChangesNeedingAttention} to review', 'admin/apartment-changes',
+            ISNULL((SELECT MAX(DisplayOrder) FROM dbo.PageField WHERE PageSectionId = @TilesSection AND IsDeleted = 0), 0) + 1, 0, 1, 1, 3, 6, 1, @Now, 0);
 
 COMMIT;
 

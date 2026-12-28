@@ -24,6 +24,10 @@ UPDATE dbo.ProductFeature SET IsDeleted = 1, IsActive = 0, ModifiedAt = @Now WHE
 DELETE a FROM dbo.ProductRoleAccess a
 WHERE a.ProductFeatureId IN (SELECT Id FROM dbo.ProductFeature WHERE ProductId = @ProductId AND FeatureCode IN ('apartment-changes', 'apartment-approval'));
 
+UPDATE x SET IsDeleted = 1, IsActive = 0, ModifiedAt = @Now
+FROM dbo.PageField x JOIN dbo.PageSection s ON s.Id = x.PageSectionId JOIN dbo.FeaturePage p ON p.Id = s.FeaturePageId
+WHERE p.Slug = 'admin/dashboard' AND x.EntityFieldName = 'ApartmentChangesTile' AND x.IsDeleted = 0;
+
 DECLARE @PartnerSection int = (SELECT TOP 1 s.Id FROM dbo.PageSection s JOIN dbo.FeaturePage p ON p.Id = s.FeaturePageId JOIN dbo.ProductFeature f ON f.Id = p.ProductFeatureId
                                WHERE f.ProductId = @ProductId AND s.IsDeleted = 0 AND s.WorkflowJson LIKE '%/api/product/konnet/partners"%' AND s.WorkflowJson LIKE '%"bindAs":"list"%' ORDER BY s.Id);
 IF @PartnerSection IS NOT NULL

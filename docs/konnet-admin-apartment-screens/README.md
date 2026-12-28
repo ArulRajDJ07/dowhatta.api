@@ -18,11 +18,11 @@ The copy: a rebuilt Konnet database with the pending updates (apartment-edit, br
 | Features | 10 | 12 (+2) | 12 |
 | Pages | 42 | 44 (+2) | 44 |
 | Sections | 90 | 92 (+2) | 92 |
-| Fields | 366 | 376 (+10: 5, 4 and the partner Type) | 376 |
-| Menu rows | 40 | 42 (+2) | 42 |
+| Fields | 366 | 377 (+11: 5, 4, the partner Type and the Admin home tile) | 377 |
+| Menu rows | 40 | 44 (+4: 2 Portal, 2 Mobile) | 44 |
 | Role access rows | 36 | 38 (+2, Admin) | 38 |
 
-Publish after 01: version with 12 features, 44 pages, 92 sections, 376 fields, 42 menu rows; only warning PAGES_OPEN_TO_ALL (onboarding pages). Admin's runtime context lists both features, their pages and menus. Field, Apartment and Brand Partner contexts list neither, and the two list APIs answer them 403. Revert then publish returns to 10 features, 42 pages, 90 sections, 366 fields; 01 again re-adds them.
+Publish after 01: version with 12 features, 44 pages, 92 sections, 377 fields, 44 menu rows; only warning PAGES_OPEN_TO_ALL (onboarding pages). Admin's runtime context lists both features, their pages and menus. Field, Apartment and Brand Partner contexts list neither, and the two list APIs answer them 403. Revert then publish returns to 10 features, 42 pages, 90 sections, 366 fields, 40 menu rows; 01 again re-adds them.
 
 The revert soft deletes what 01 added and deletes only the two Admin role access rows (a role access row has no soft delete, and one pointing at a deleted feature fails the publish check).
-Mobile menus are not added: on a phone, Admin reaches the screens by their routes only.
+Mobile: both screens are in the Mobile Apartments category (the script stops with error 50008 if that category is missing), and the Admin home has an "Apartment changes, N to review" tile that opens the list. The revert removes both. Checked at 390 px as Admin: the menu lists Apartment changes and Approve apartments, and both screens, Approve/Reject and the partner Make Trusted/Make Standard buttons show.
