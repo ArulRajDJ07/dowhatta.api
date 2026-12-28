@@ -7,7 +7,7 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
 {
     /// <summary>One partner card in the Admin's partner list. No phone, bank or ID details: those stay on GetAll and the detail.</summary>
     public sealed record PartnerListItem(int Id, string FullName, string? City, string? PhotoFileId, string ApprovalStatus,
-        int Completed, int Total, int Percent, string? CurrentTask, string Summary);
+        int Completed, int Total, int Percent, string? CurrentTask, string Summary, string PartnerType = "Standard");
 
     public sealed record PartnerDetailProfile(int Id, string FullName, string? MobileNumber, string? City, string? VehicleType, string? PhotoFileId, string ApprovalStatus);
 
@@ -43,7 +43,8 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
                 var progress = AdminPartnerOverview.Progress(mine);
                 var current = AdminPartnerOverview.Current(mine);
                 return new PartnerListItem(p.Id, p.FullName, p.City, Photo(p), p.ApprovalStatus, progress.Completed, progress.Total, progress.Percent,
-                    current?.Title, AdminPartnerOverview.Summary(progress, current));
+                    current?.Title, AdminPartnerOverview.Summary(progress, current),
+                    PartnerTypes.Normalize(p.PartnerType) ?? PartnerTypes.Standard);
             }).ToList();
         }
 

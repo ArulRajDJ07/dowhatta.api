@@ -80,6 +80,20 @@ namespace DoWhatta.API.Product.Tests
         }
 
         [Fact]
+        public async Task The_list_carries_each_partners_type_standard_unless_made_trusted()
+        {
+            using (var db = Db(1))
+            {
+                (await db.Set<FieldPartner>().FirstAsync(p => p.FullName == "Asha")).PartnerType = "Trusted";
+                db.SaveChanges();
+            }
+            using var read = Db(1);
+            var list = await Build(read).Service.List(Now);
+            Assert.Equal("Standard", list.Single(p => p.FullName == "Ravi").PartnerType);
+            Assert.Equal("Trusted", list.Single(p => p.FullName == "Asha").PartnerType);
+        }
+
+        [Fact]
         public async Task Another_organization_sees_no_partners()
         {
             using var db = Db(2);
