@@ -108,7 +108,8 @@ namespace DoWhatta.API.Studio.Publishing.Validation
                     Warn("FIELD_BINDING_MISSING", path, $"Field '{fd.FieldName}' has no EntityFieldName, so its value is not saved.");
                 CheckJson(fd.OptionsJson, "OptionsJson", path, Error);
                 var options = FieldOptionsReader.Read(fd.OptionsJson);
-                if (options.Problem is not null && !string.IsNullOrWhiteSpace(fd.OptionsJson) && IsJson(fd.OptionsJson))
+                // A button, link or map keeps other settings in OptionsJson (a tile's trend keys), not a list of choices.
+                if (options.Problem is not null && !NotChoiceTypes.Contains(fd.FieldType) && !string.IsNullOrWhiteSpace(fd.OptionsJson) && IsJson(fd.OptionsJson))
                     Warn("FIELD_OPTIONS_INVALID", path, $"Field '{fd.FieldName}': {options.Problem}");
                 else if (ChoiceTypes.Contains(fd.FieldType) && string.IsNullOrWhiteSpace(fd.OptionsJson))
                     Warn("FIELD_OPTIONS_MISSING", path, $"Field '{fd.FieldName}' is a {fd.FieldType} with no OptionsJson, so it has nothing to choose from. Give it a list, or a source such as {{\"lookup\":\"apartments\"}}.");
@@ -199,6 +200,9 @@ namespace DoWhatta.API.Studio.Publishing.Validation
 
             return result;
         }
+
+        // Field types whose OptionsJson holds other settings, not choices.
+        private static readonly HashSet<PageFieldType> NotChoiceTypes = new() { PageFieldType.Button, PageFieldType.IconButton, PageFieldType.Link, PageFieldType.Map };
 
         // Field types that need choices: DropDown, MultiSelect, RadioButton, the checkbox lists and AutoComplete.
         private static readonly HashSet<PageFieldType> ChoiceTypes = new()
