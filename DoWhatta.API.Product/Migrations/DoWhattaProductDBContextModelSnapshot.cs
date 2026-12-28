@@ -33,6 +33,10 @@ namespace DoWhatta.API.Product.Migrations
                     b.Property<DateTimeOffset?>("CreatedAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<string>("DisplayName")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<string>("MobileKey")
                         .IsRequired()
                         .HasMaxLength(10)

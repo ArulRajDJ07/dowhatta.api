@@ -23,8 +23,9 @@ namespace DoWhatta.API.Product.Controllers
         {
             var partner = await home.FindFieldPartner(KonnetCaller.From(User), ct);
             var caller = KonnetCaller.From(User);
-            var adminPhoto = caller.IsAdmin ? (await FindAdminProfile(caller, ct))?.ProfilePhoto : null;
-            if (partner is null) return new ProfileMe(null, string.IsNullOrWhiteSpace(adminPhoto) ? null : adminPhoto);
+            var own = await FindAdminProfile(caller, ct);   // the saved name (any role without a partner record) and the Admin's picture
+            var adminPhoto = caller.IsAdmin ? own?.ProfilePhoto : null;
+            if (partner is null) return new ProfileMe(string.IsNullOrWhiteSpace(own?.DisplayName) ? null : own.DisplayName, string.IsNullOrWhiteSpace(adminPhoto) ? null : adminPhoto);
             return new ProfileMe(
                 string.IsNullOrWhiteSpace(partner.FullName) ? null : partner.FullName,
                 !string.IsNullOrWhiteSpace(partner.ProfilePhoto) ? partner.ProfilePhoto : string.IsNullOrWhiteSpace(adminPhoto) ? null : adminPhoto);
@@ -56,8 +57,37 @@ namespace DoWhatta.API.Product.Controllers
             return await Me(ct);
         }
 
+        /// <summary>
+        /// Saves (or, with an empty name, clears) the signed-in person's name for the app header. For an Admin, Apartment Partner or
+        /// Brand Partner; a field partner changes theirs on their record (PATCH fieldpartner/me). Needs the mobile number sign-in.
+        /// </summary>
+        [HttpPut("me/name")]
+        public async Task<ActionResult<ProfileMe>> SetName([FromBody] NameRequest request, CancellationToken ct)
+        {
+            var caller = KonnetCaller.From(User);
+            if (caller.Mobile is null) return Problem("Sign in with your mobile number (OTP) first.", statusCode: StatusCodes.Status403Forbidden, title: "Forbidden");
+            if (await home.FindFieldPartner(caller, ct) is not null)
+                return Problem("A field partner changes their name on their profile.", statusCode: StatusCodes.Status403Forbidden, title: "Forbidden");
+
+            var name = string.IsNullOrWhiteSpace(request.DisplayName) ? null : request.DisplayName.Trim();
+            if (name is { Length: > 100 })
+                return ValidationProblem(new ValidationProblemDetails(new Dictionary<string, string[]> { ["displayName"] = ["Use 100 characters or fewer."] }) { Status = 400 });
+
+            var row = await FindAdminProfile(caller, ct);
+            if (row is null) await adminProfiles.AddAsync(new AdminProfile { MobileKey = caller.Mobile, DisplayName = name }, ct);
+            else
+            {
+                row = await adminProfiles.FindByIdAsync(row.Id, ct);
+                row.DisplayName = name;
+                await adminProfiles.UpdateAsync(row, ct);
+            }
+            return await Me(ct);
+        }
+
         private async Task<AdminProfile?> FindAdminProfile(KonnetCaller caller, CancellationToken ct) =>
             caller.Mobile is null ? null : (await adminProfiles.FindAllAsync(a => a.MobileKey == caller.Mobile, ct)).FirstOrDefault();
+
+        public sealed class NameRequest { public string? DisplayName { get; set; } }
 
         public sealed class PhotoRequest { public string? PhotoFileId { get; set; } }
 

@@ -69,6 +69,30 @@ namespace DoWhatta.API.Product.Tests
             Assert.Null((await Controller(db, "BrandPartner").Me(default)).PhotoFileId);                    // only Admins read it
         }
 
+        [Theory]
+        [InlineData("Admin")]
+        [InlineData("ApartmentPartner")]
+        [InlineData("BrandPartner")]
+        public async Task A_role_without_a_partner_record_saves_and_clears_its_name(string role)
+        {
+            using var db = Db(1);
+            var saved = (await Controller(db, role).SetName(new ProfileController.NameRequest { DisplayName = "  Asha Rao " }, default)).Value!;
+            Assert.Equal("Asha Rao", saved.DisplayName);
+            Assert.Equal("Asha Rao", (await Controller(db, role, "9876543210").Me(default)).DisplayName);   // same number, written differently
+            Assert.Null((await Controller(db, role, "9000000000").Me(default)).DisplayName);                // someone else
+
+            Assert.Null((await Controller(db, role).SetName(new ProfileController.NameRequest { DisplayName = " " }, default)).Value!.DisplayName);
+        }
+
+        [Fact]
+        public async Task A_name_longer_than_100_characters_is_refused()
+        {
+            using var db = Db(1);
+            var result = await Controller(db, "Admin").SetName(new ProfileController.NameRequest { DisplayName = new string('a', 101) }, default);
+            Assert.IsAssignableFrom<ObjectResult>(result.Result);
+            Assert.Equal(400, ((ObjectResult)result.Result!).StatusCode);
+        }
+
         [Fact]
         public async Task Another_organization_does_not_see_the_photo()
         {

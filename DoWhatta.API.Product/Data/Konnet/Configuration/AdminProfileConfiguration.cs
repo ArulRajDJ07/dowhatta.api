@@ -15,6 +15,7 @@ namespace DoWhatta.API.Product.Data.Konnet.Configuration
             builder.Property(x => x.MobileKey).IsRequired().HasMaxLength(10);
             builder.HasIndex(x => new { x.OrganizationId, x.MobileKey }).IsUnique();
             builder.Property(x => x.ProfilePhoto).HasMaxLength(500);
+            builder.Property(x => x.DisplayName).HasMaxLength(100);
         }
     }
 }
