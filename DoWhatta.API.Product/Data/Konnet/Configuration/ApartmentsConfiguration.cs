@@ -39,6 +39,8 @@ namespace DoWhatta.API.Product.Data.Konnet.Configuration
         builder.Property(x => x.IsBookingAdvanceRequired);
 
         builder.Property(x => x.BookingCharges);
+        builder.Property(x => x.Latitude).HasPrecision(9, 6);
+        builder.Property(x => x.Longitude).HasPrecision(9, 6);
 
         builder.Property(x => x.BookingWindowDays);
 
@@ -49,6 +51,12 @@ namespace DoWhatta.API.Product.Data.Konnet.Configuration
         builder.Property(x => x.SecurityProtocols);
 
             builder.Property(x => x.FieldPartnerID);
+
+            builder.Property(x => x.State).HasMaxLength(100);
+
+            builder.Property(x => x.TotalHouseholds);
+
+            builder.Property(x => x.Photos).HasMaxLength(2000);
         }
        }
    }

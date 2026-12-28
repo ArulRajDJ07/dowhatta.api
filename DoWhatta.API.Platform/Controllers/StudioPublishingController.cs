@@ -9,7 +9,7 @@ namespace DoWhatta.API.Controllers
 {
     [Route("api/studio/publishing")]
     [ApiController]
-    [Authorize]
+    [Authorize(Policy = DoWhatta.API.Security.StudioBuilderPolicy.Name)]
     public class StudioPublishingController(IMediator mediator) : ControllerBase
     {
         #region Endpoints

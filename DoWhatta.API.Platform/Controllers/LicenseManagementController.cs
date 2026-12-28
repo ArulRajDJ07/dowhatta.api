@@ -9,7 +9,7 @@ namespace DoWhatta.API.Platform.Controllers
 {
     [Route("api/platform/[controller]")]
     [ApiController]
-    [Authorize]
+    [Authorize(Policy = DoWhatta.API.Security.StudioBuilderPolicy.Name)]
     public class LicenseManagementController(IMediator mediator) : ControllerBase
     {
         #region Commands

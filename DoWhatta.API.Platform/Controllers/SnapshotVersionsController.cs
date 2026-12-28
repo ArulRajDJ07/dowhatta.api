@@ -10,7 +10,7 @@ namespace DoWhatta.API.Controllers
     /// </summary>
     [Route("api/studio/products/{productId:int}")]
     [ApiController]
-    [Authorize]
+    [Authorize(Policy = DoWhatta.API.Security.StudioBuilderPolicy.Name)]
     public class SnapshotVersionsController(ISnapshotVersionService service) : ControllerBase
     {
         /// <summary>All published versions, newest first, with the organizations pinned to each.</summary>

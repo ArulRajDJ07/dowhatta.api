@@ -12,6 +12,7 @@ namespace DoWhatta.Platform.DTO.Features.ApartmentAvailabilities.Models
         [Required]
         public bool EnableEntireWeek { get; set; }
         [MaxLength(100)]
+        [System.Text.Json.Serialization.JsonConverter(typeof(DoWhatta.Platform.DTO.Features.Apartmentss.TextOrListConverter))]
         public string? AvailableDays { get; set; }
         public TimeSpan? StartTime { get; set; }
         public TimeSpan? EndTime { get; set; }

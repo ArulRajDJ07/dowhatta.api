@@ -17,7 +17,7 @@ namespace DoWhatta.API.Controllers
 {
     [Route("api/platform/[controller]")]
     [ApiController]
-    [Authorize]
+    [Authorize(Policy = DoWhatta.API.Security.StudioBuilderPolicy.Name)]
     public class CodeGeneratorController(
         IMediator mediator,
         DoWhattaCodeGenerator dowhattaCodegen,

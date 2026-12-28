@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 
 [Route("api/platform/[controller]")]
 [ApiController]
-[Authorize]
+[Authorize(Policy = DoWhatta.API.Security.StudioBuilderPolicy.Name)]
 public class WebhooksController(IMediator mediator) : ControllerBase
 {
     [HttpGet("GetAll")]

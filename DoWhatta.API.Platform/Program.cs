@@ -10,6 +10,8 @@ using DoWhatta.API.Features.ProductFeatures.Mapper;
 using DoWhatta.API.Features.ProductNavigations.Mapper;
 using DoWhatta.API.Features.Products.Mapper;
 using DoWhatta.API.Features.User.Mapper;
+using DoWhatta.API.Mcp;
+using DoWhatta.API.Security;
 using DoWhatta.API.Features.Webhookss.Mapper;
 using DoWhatta.API.Services;
 using DoWhatta.Platform.Builder;
@@ -76,6 +78,12 @@ namespace DoWhatta.API
             // otherwise codes are only logged, which keeps local runs working without Twilio.
             DoWhatta.API.Features.Onboarding.OtpSenderRegistration.AddOtpSender(builder.Services, builder.Configuration, builder.Environment.IsDevelopment());
 
+            // MCP endpoint for AI agents: draft tools only (off unless Mcp:Enabled; see docs/mcp.md).
+            builder.Services.AddPlatformMcp(builder.Configuration);
+
+            // Studio is for builders: a token needs the StudioBuilder role (see Security/StudioBuilderPolicy.cs).
+            builder.Services.AddStudioBuilderPolicy();
+
             builder.Services.AddScoped<DoWhattaCodeGenerator>();
 
             // Register License Security Service for cryptographic operations
@@ -116,6 +124,7 @@ namespace DoWhatta.API
 
             app.UseCors("AllowBlazorClient");
             app.ConfigureApplication();
+            app.MapPlatformMcp();
             // yet to implement NotificationHub 
 
             app.Run();

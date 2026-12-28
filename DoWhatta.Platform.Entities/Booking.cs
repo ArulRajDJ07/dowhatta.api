@@ -24,5 +24,10 @@ namespace DoWhatta.Platform.Entities
         [Required]
         [MaxLength(50)]
         public string Status { get; set; } = default!;
+        /// <summary>
+        /// The late-cancellation charge recorded when the brand cancelled (0 when it was free, or not cancelled). It is only a
+        /// record: nothing in the API collects or refunds money.
+        /// </summary>
+        public decimal CancellationCharge { get; set; }
     }
 }

@@ -16,6 +16,11 @@ namespace DoWhatta.API.Product.Data.Konnet.Configuration
             builder.HasIndex(x => new { x.OrganizationId, x.BrandId });
             builder.HasIndex(x => new { x.OrganizationId, x.ApartmentId });
             builder.HasIndex(x => new { x.OrganizationId, x.EventId });
+            // One live booking per apartment, date and slot. Cancelled bookings free the slot, as the 409 check in BookingController does.
+            builder.HasIndex(x => new { x.OrganizationId, x.ApartmentId, x.BookingDate, x.TimeSlot })
+                .IsUnique()
+                .HasFilter("[Status] <> 'Cancelled'")
+                .HasDatabaseName("UX_Booking_LiveSlot");
             builder.Property(x => x.BrandId).IsRequired();
             builder.Property(x => x.ApartmentId).IsRequired();
             builder.Property(x => x.EventId).IsRequired();
@@ -24,6 +29,7 @@ namespace DoWhatta.API.Product.Data.Konnet.Configuration
             builder.Property(x => x.Amount).IsRequired().HasPrecision(18, 2);
             builder.Property(x => x.CampaignNotes).HasMaxLength(1000);
             builder.Property(x => x.Status).IsRequired().HasMaxLength(50);
+            builder.Property(x => x.CancellationCharge).IsRequired().HasPrecision(18, 2).HasDefaultValue(0m);
         }
     }
 }

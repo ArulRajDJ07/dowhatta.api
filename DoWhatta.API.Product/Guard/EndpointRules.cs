@@ -5,7 +5,8 @@ using DoWhatta.Platform.DTO.Runtime.Models;
 namespace DoWhatta.API.Product.Guard
 {
     /// <summary>One write the published metadata lets a page make: where it goes and which page and fields it belongs to.</summary>
-    public sealed record EndpointRule(string Method, Regex Path, string PageKey, bool IsSave, IReadOnlyList<FieldDto> Fields);
+    /// <param name="Template">The url as published, reduced to its path (e.g. "/api/product/partnertask/{id}"); the MCP tools use it to call the endpoint.</param>
+    public sealed record EndpointRule(string Method, Regex Path, string PageKey, bool IsSave, IReadOnlyList<FieldDto> Fields, string? Template = null);
 
     /// <summary>
     /// Reads the write endpoints a snapshot declares: a page's or section's SaveConfigJson (url, editUrl) and the non-GET
@@ -14,18 +15,24 @@ namespace DoWhatta.API.Product.Guard
     /// </summary>
     public static class EndpointRules
     {
-        public static List<EndpointRule> Build(ApplicationContextSnapshotDto snapshot)
+        /// <summary>The write endpoints a snapshot declares (POST, PUT, PATCH, DELETE).</summary>
+        public static List<EndpointRule> Build(ApplicationContextSnapshotDto snapshot) => Build(snapshot, reads: false);
+
+        /// <summary>The GET endpoints a snapshot declares (callApi actions in a page's or section's WorkflowJson).</summary>
+        public static List<EndpointRule> BuildReads(ApplicationContextSnapshotDto snapshot) => Build(snapshot, reads: true);
+
+        private static List<EndpointRule> Build(ApplicationContextSnapshotDto snapshot, bool reads)
         {
             var rules = new List<EndpointRule>();
             foreach (var page in snapshot.Features.SelectMany(f => f.Pages))
             {
                 var pageFields = page.Sections.SelectMany(s => s.Fields).ToList();
-                AddSave(rules, page.SaveConfigJson, page.Key, pageFields);
-                AddWorkflow(rules, page.WorkflowJson, page.Key, pageFields);
+                if (!reads) AddSave(rules, page.SaveConfigJson, page.Key, pageFields);
+                AddWorkflow(rules, page.WorkflowJson, page.Key, pageFields, reads);
                 foreach (var s in page.Sections)
                 {
-                    AddSave(rules, s.SaveConfigJson, page.Key, s.Fields);
-                    AddWorkflow(rules, s.WorkflowJson, page.Key, s.Fields);
+                    if (!reads) AddSave(rules, s.SaveConfigJson, page.Key, s.Fields);
+                    AddWorkflow(rules, s.WorkflowJson, page.Key, s.Fields, reads);
                 }
             }
             return rules;
@@ -41,7 +48,7 @@ namespace DoWhatta.API.Product.Guard
             Add(rules, Text(o, "editUrl"), Text(o, "editMethod") ?? "PUT", pageKey, true, fields);
         }
 
-        private static void AddWorkflow(List<EndpointRule> rules, string? json, string pageKey, IReadOnlyList<FieldDto> fields)
+        private static void AddWorkflow(List<EndpointRule> rules, string? json, string pageKey, IReadOnlyList<FieldDto> fields, bool reads)
         {
             if (Parse(json) is not { } o) return;
             if (o["events"] is JsonObject events)
@@ -50,21 +57,25 @@ namespace DoWhatta.API.Product.Guard
                         foreach (var a in actions.OfType<JsonObject>())
                             if (string.Equals(Text(a, "action"), "callApi", StringComparison.OrdinalIgnoreCase))
                                 Add(rules, Text(a, "url"), Text(a, "httpMethod") ?? Text(a, "method") ?? "GET", pageKey,
-                                    name.StartsWith("OnSave", StringComparison.OrdinalIgnoreCase), fields);
-            if (o["rowActions"] is JsonArray rows)
+                                    name.StartsWith("OnSave", StringComparison.OrdinalIgnoreCase), fields, reads);
+            if (!reads && o["rowActions"] is JsonArray rows)
                 foreach (var r in rows.OfType<JsonObject>())
-                    Add(rules, Text(r, "url"), Text(r, "httpMethod") ?? Text(r, "method") ?? "POST", pageKey, false, Array.Empty<FieldDto>());
+                    Add(rules, Text(r, "url"), Text(r, "httpMethod") ?? Text(r, "method") ?? "POST", pageKey, false, Array.Empty<FieldDto>(), reads);
         }
 
-        private static void Add(List<EndpointRule> rules, string? url, string method, string pageKey, bool isSave, IReadOnlyList<FieldDto> fields)
+        // For reads a {placeholder} segment never stands for "GetAll": tasks/{id} must not open the whole list tasks/GetAll.
+        private static void Add(List<EndpointRule> rules, string? url, string method, string pageKey, bool isSave, IReadOnlyList<FieldDto> fields, bool reads = false)
         {
-            if (string.IsNullOrWhiteSpace(url) || method.Equals("GET", StringComparison.OrdinalIgnoreCase)) return;
+            if (string.IsNullOrWhiteSpace(url) || method.Equals("GET", StringComparison.OrdinalIgnoreCase) == !reads) return;
             var path = url.Trim();
-            if (Uri.TryCreate(path, UriKind.Absolute, out var abs)) path = abs.AbsolutePath;
+            // Only a full http(s) address is reduced to its path. On Linux "/api/x" also parses as an absolute (file) uri, and AbsolutePath would
+            // percent-encode the {placeholders}, so the rule would never match.
+            if (Uri.TryCreate(path, UriKind.Absolute, out var abs) && (abs.Scheme == Uri.UriSchemeHttp || abs.Scheme == Uri.UriSchemeHttps))
+                path = Uri.UnescapeDataString(abs.AbsolutePath);
             path = path.Split('?')[0].Trim('/');
             var pattern = "^/?" + string.Join("/", path.Split('/').Select(seg =>
-                seg.Contains('{') ? "[^/]+" : Regex.Escape(seg))) + "/?$";
-            rules.Add(new EndpointRule(method.ToUpperInvariant(), new Regex(pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant), pageKey, isSave, fields));
+                seg.Contains('{') ? (reads ? "(?!GetAll(?:/|$))[^/]+" : "[^/]+") : Regex.Escape(seg))) + "/?$";
+            rules.Add(new EndpointRule(method.ToUpperInvariant(), new Regex(pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant), pageKey, isSave, fields, "/" + path));
         }
 
         private static JsonObject? Parse(string? json)

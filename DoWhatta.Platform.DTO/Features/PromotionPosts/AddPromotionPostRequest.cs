@@ -16,6 +16,7 @@ namespace DoWhatta.Platform.DTO.Features.PromotionPosts.Models
         [MaxLength(256)]
         public string? TargetLocation { get; set; }
         [MaxLength(200)]
+        [System.Text.Json.Serialization.JsonConverter(typeof(DoWhatta.Platform.DTO.Features.Apartmentss.TextOrListConverter))]
         public string? VenueTypes { get; set; }
         public decimal? BudgetMin { get; set; }
         public decimal? BudgetMax { get; set; }
@@ -25,6 +26,7 @@ namespace DoWhatta.Platform.DTO.Features.PromotionPosts.Models
         public DateTime? EndDate { get; set; }
         [Required]
         [MaxLength(50)]
-        public string Status { get; set; } = default!;
+        /// <summary>A new post is Open. The Create Promotion Post form shows Status read-only and does not send it, so it defaults here.</summary>
+        public string Status { get; set; } = "Open";
     }
 }

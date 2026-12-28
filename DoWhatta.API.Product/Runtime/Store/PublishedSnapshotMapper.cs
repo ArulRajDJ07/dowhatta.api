@@ -101,6 +101,7 @@ namespace DoWhatta.API.Product.Runtime.Store
                 RoutingPolicy = new RoutingPolicyDto(),
                 Roles = MapRoles(payload, featureKeys, pageKeys),
                 LandingRoute = string.IsNullOrWhiteSpace(payload.Product?.LandingRoute) ? null : payload.Product!.LandingRoute,
+                AppSettings = ProductRuntimeConfig.AppSettings(payload.Product?.WorkflowJson),
 
                 Features = features.Select(f => new FeatureDto
                 {

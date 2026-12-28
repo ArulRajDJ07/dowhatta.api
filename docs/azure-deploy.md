@@ -1,0 +1,24 @@
+# Azure beta deployment (Platform API, Product API, Konnet web)
+
+Same region as the database, one Linux App Service plan (B1) with three web apps, Azure SQL, Key Vault, Blob storage. No Front Door.
+
+## App settings (each API; values in Key Vault, never in the repo)
+See `docs/secrets.md` for the four required secrets and `AzureKeyVaultEndPoints`. Also set on both APIs:
+- `ASPNETCORE_ENVIRONMENT=Production` (the OTP code is only returned to the caller in Development)
+- `Onboarding__ReturnCodeInResponse=false`
+- Platform API only: `Studio__BuilderUserIds` (users who may publish)
+- `AppSettings__JwtSettings__...` refresh lifetime of about 30 days (43200 minutes) before real users sign in
+- Web app (Konnet mode): the Platform and Product API base URLs and `ProductSettings` for Konnet; turn on **Web sockets** (Blazor Server) and keep ARR affinity on.
+
+## Deploy
+Actions > Deploy to Azure > Run workflow. It runs the tests, publishes and deploys. Variables it needs are listed at the top of `.github/workflows/deploy-azure.yml`.
+
+## Before the address goes live
+- SQL password: the owner decided to keep it for the beta. Keep it only in Key Vault or app settings. To limit the risk, set the SQL firewall to the apps' outbound IP addresses plus the owner's machine, and turn off "Allow Azure services" and any wide ranges.
+- Raise the seeded test users' passwords (Admin first) once more just before the address goes live.
+- Web sign-in bug (previous user's token reused on a shared browser): its fix PR in dowhatta.web must be merged and in the deployed build before the address is shared.
+- New JWT and license signing keys.
+- Move uploads off local disk (or keep `Files:Root` under `/home` on App Service, which survives redeploys but is not backed up, as a stop-gap for a single instance).
+
+## Uploads in Blob storage
+Set `Files__BlobServiceUri=https://<account>.blob.core.windows.net` on the Product API (container `files` is created private on first upload; change with `Files__BlobContainer`). The app signs in with its managed identity: give it the role **Storage Blob Data Contributor** on the account, and turn off public blob access on the account. With no `Files__BlobServiceUri`, files stay on local disk under `Files:Root` as before (local runs, tests). Existing files on disk are not moved automatically.

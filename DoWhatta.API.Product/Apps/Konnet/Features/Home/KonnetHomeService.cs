@@ -1,3 +1,4 @@
+using DoWhatta.API.Product.Apps.Konnet.Features.Bookings;
 using DoWhatta.API.Product.Data.Konnet.Repositories.Interfaces;
 using DoWhatta.Platform.Core.DependencyInjection;
 using DoWhatta.Platform.Entities;
@@ -10,7 +11,7 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
         string? Location, string? Address, decimal? Latitude, decimal? Longitude, int? ApartmentId, string? ApartmentName);
 
     public sealed record HomeApartment(int Id, string ApartmentName, string? City, string? ContactPerson, string? ContactNumber,
-        bool IsListingEnabled, bool IsSuspended, DateTime? ValidTo);
+        bool IsListingEnabled, bool IsSuspended, DateTime? ValidTo, string? Photos = null);
 
     public sealed record TaskProgress(int Completed, int Total, int Percent);
 
@@ -25,7 +26,8 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
         List<HomeTask> MyTasks, List<HomeTask> UpcomingTasks, List<HomeApartment> MyApartments, int ApartmentsAdded);
 
     public sealed record HomeBooking(int Id, DateTime BookingDate, string TimeSlot, string Status, decimal Amount,
-        int ApartmentId, string? ApartmentName, int BrandId, string? BrandName, int EventId, string? EventName);
+        int ApartmentId, string? ApartmentName, int BrandId, string? BrandName, int EventId, string? EventName,
+        bool CanCancel = false, decimal CancelCharge = 0, string? CancelNote = null, bool CanConfirm = false, bool CanDecline = false);
 
     public sealed record ApartmentPartnerSummary(int Apartments, int Listed, int UpcomingBookings, int PendingBookings, decimal UpcomingAmount);
 
@@ -34,6 +36,15 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
     /// bookings for them, and counts.
     /// </summary>
     public sealed record ApartmentPartnerHome(DateTime Date, ApartmentPartnerSummary Summary, List<HomeApartment> MyApartments, List<HomeBooking> UpcomingBookings);
+
+    /// <summary>
+    /// The brand partner's bookings that are still on, from today: Pending and Confirmed (a booking ended by the brand or declined
+    /// by the apartment is Cancelled and is not counted). UpcomingAmount adds both kinds.
+    /// </summary>
+    public sealed record BrandPartnerSummary(int UpcomingBookings, int Pending, int Confirmed, decimal UpcomingAmount);
+
+    /// <summary>The brand partner's home: the summary for the brands that have the caller's number as phone. All zero when there is none.</summary>
+    public sealed record BrandPartnerHome(DateTime Date, BrandPartnerSummary Summary);
 
     public sealed record PartnerLocation(int TaskId, int FieldPartnerId, string? FieldPartnerName, string Title, string Status, decimal Latitude, decimal Longitude);
 
@@ -44,7 +55,17 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
     /// map. There is no live GPS feed yet, so <see cref="LiveLocations"/> are the locations of today's tasks.
     /// ApartmentPartnerCount counts distinct apartment contact numbers, as apartment partners have no table of their own.
     /// </summary>
-    public sealed record AdminHome(DateTime Date, AdminCounts Counts, TaskProgress TodayProgress, List<PartnerLocation> LiveLocations);
+    public sealed record AdminHome(DateTime Date, AdminCounts Counts, TaskProgress TodayProgress, List<PartnerLocation> LiveLocations,
+        PartnerTrend? FieldPartnerTrend = null, List<PartnerActivityRow>? PartnerActivity = null);
+
+    /// <summary>
+    /// New field partners in the 7 days up to and including the day, against the 7 days before. Direction is "up", "down" or
+    /// "flat" and drives the arrow beside the partner count.
+    /// </summary>
+    public sealed record PartnerTrend(int NewThisWeek, int NewLastWeek, int Change, string Direction);
+
+    /// <summary>One approved partner's day: tasks completed of tasks scheduled, and the task they are on now (In Progress or Check-in).</summary>
+    public sealed record PartnerActivityRow(int PartnerId, string FullName, string? City, string? PhotoFileId, int Completed, int Total, int Percent, string? CurrentTask);
 
     #endregion
 
@@ -53,6 +74,7 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
         Task<FieldPartnerHome> FieldPartner(KonnetCaller caller, DateTime date, CancellationToken ct = default);
         Task<ApartmentPartnerHome> ApartmentPartner(KonnetCaller caller, DateTime date, CancellationToken ct = default);
         Task<AdminHome> Admin(DateTime date, CancellationToken ct = default);
+        Task<BrandPartnerHome> BrandPartner(KonnetCaller caller, DateTime date, CancellationToken ct = default);
 
         /// <summary>The caller's field partner record, by mobile number. Null when there is none.</summary>
         Task<FieldPartner?> FindFieldPartner(KonnetCaller caller, CancellationToken ct = default);
@@ -88,7 +110,8 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
         IApartmentAvailabilityRepository availability,
         IBookingRepository bookings,
         IBrandRepository brands,
-        IEventRepository events) : IKonnetHomeService, IscopedService
+        IEventRepository events,
+        IConfiguration? config = null) : IKonnetHomeService, IscopedService
     {
         public const string Completed = "Completed";
         public const string Pending = "Pending";
@@ -138,7 +161,10 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
             var ids = mine.Select(a => a.Id).ToHashSet();
             var upcoming = ids.Count == 0
                 ? new List<Booking>()
+                // Upcoming = still on: Pending (waiting for the partner) and Confirmed. A Cancelled booking (the brand cancelled,
+                // or the partner declined it, which ends as Cancelled) is not upcoming and adds nothing to the amount.
                 : (await bookings.FindAllAsync(b => ids.Contains(b.ApartmentId) && b.BookingDate >= day, ct))
+                    .Where(b => !BookingResponseRules.IsCancelled(b.Status))
                     .OrderBy(b => b.BookingDate).ThenBy(b => b.Id).ToList();
 
             var brandNames = (await brands.FindAllAsync(ct)).ToDictionary(b => b.Id, b => b.BrandName);
@@ -157,6 +183,23 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
                     b.ApartmentId, apartmentNames.GetValueOrDefault(b.ApartmentId),
                     b.BrandId, brandNames.GetValueOrDefault(b.BrandId),
                     b.EventId, eventNames.GetValueOrDefault(b.EventId))).ToList());
+        }
+
+        public async Task<BrandPartnerHome> BrandPartner(KonnetCaller caller, DateTime date, CancellationToken ct = default)
+        {
+            var day = date.Date;
+            var myBrandIds = caller.Mobile is null
+                ? new HashSet<int>()
+                : (await brands.FindAllAsync(ct)).Where(b => caller.IsMine(b.Phone)).Select(b => b.Id).ToHashSet();
+            var upcoming = myBrandIds.Count == 0
+                ? new List<Booking>()
+                : (await bookings.FindAllAsync(b => myBrandIds.Contains(b.BrandId) && b.BookingDate >= day, ct))
+                    .Where(b => !DoWhatta.API.Product.Apps.Konnet.Features.Bookings.BookingResponseRules.IsCancelled(b.Status)).ToList();
+            return new BrandPartnerHome(day, new BrandPartnerSummary(
+                upcoming.Count,
+                upcoming.Count(b => DoWhatta.API.Product.Apps.Konnet.Features.Bookings.BookingResponseRules.IsPending(b.Status)),
+                upcoming.Count(b => DoWhatta.API.Product.Apps.Konnet.Features.Bookings.BookingResponseRules.IsConfirmed(b.Status)),
+                upcoming.Sum(b => b.Amount)));
         }
 
         public async Task<AdminHome> Admin(DateTime date, CancellationToken ct = default)
@@ -180,7 +223,16 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
                 .Select(t => new PartnerLocation(t.Id, t.FieldPartnerId, names.GetValueOrDefault(t.FieldPartnerId), t.Title, t.Status, t.Latitude!.Value, t.Longitude!.Value))
                 .ToList();
 
-            return new AdminHome(day, counts, Progress(today), locations);
+            return new AdminHome(day, counts, Progress(today), locations, Trend(partners, day), AdminPartnerOverview.Activity(partners, today));
+        }
+
+        private static PartnerTrend Trend(List<FieldPartner> partners, DateTime day)
+        {
+            var end = day.AddDays(1);
+            int Between(DateTime from, DateTime to) => partners.Count(p => p.CreatedAt is { } c && c.UtcDateTime >= from && c.UtcDateTime < to);
+            var thisWeek = Between(end.AddDays(-7), end);
+            var lastWeek = Between(end.AddDays(-14), end.AddDays(-7));
+            return new PartnerTrend(thisWeek, lastWeek, thisWeek - lastWeek, thisWeek > lastWeek ? "up" : thisWeek < lastWeek ? "down" : "flat");
         }
 
         public async Task<FieldPartner?> FindFieldPartner(KonnetCaller caller, CancellationToken ct = default)
@@ -229,11 +281,24 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
             var apartmentNames = allApartments.ToDictionary(a => a.Id, a => a.ApartmentName);
             var brandNames = allBrands.ToDictionary(b => b.Id, b => b.BrandName);
             var eventNames = (await events.FindAllAsync(ct)).ToDictionary(e => e.Id, e => e.EventName);
+            var today = DoWhatta.API.Product.Apps.Konnet.Features.Bookings.BookingClock.Today(config?[DoWhatta.API.Product.Apps.Konnet.Features.Bookings.BookingClock.Setting]);
+            var policy = DoWhatta.API.Product.Apps.Konnet.Features.Bookings.CancellationPolicy.From(config);
+            var zone = config?[DoWhatta.API.Product.Apps.Konnet.Features.Bookings.BookingClock.Setting];
             return list.OrderByDescending(b => b.BookingDate).ThenByDescending(b => b.Id)
-                .Select(b => new HomeBooking(b.Id, b.BookingDate, b.TimeSlot, b.Status, b.Amount,
-                    b.ApartmentId, apartmentNames.GetValueOrDefault(b.ApartmentId),
-                    b.BrandId, brandNames.GetValueOrDefault(b.BrandId),
-                    b.EventId, eventNames.GetValueOrDefault(b.EventId)))
+                .Select(b =>
+                {
+                    var mineAsPartner = caller.Is(KonnetCaller.ApartmentPartner) && myApartmentIds.Contains(b.ApartmentId);
+                    var canCancel = myBrandIds.Contains(b.BrandId) && !string.Equals(b.Status, "Cancelled", StringComparison.OrdinalIgnoreCase) && b.BookingDate.Date >= today;
+                    var charge = canCancel ? DoWhatta.API.Product.Apps.Konnet.Features.Bookings.CancellationPolicy.Charge(b.Amount, b.BookingDate, b.TimeSlot, policy, zone) : 0m;
+                    return new HomeBooking(b.Id, b.BookingDate, b.TimeSlot, b.Status, b.Amount,
+                        b.ApartmentId, apartmentNames.GetValueOrDefault(b.ApartmentId),
+                        b.BrandId, brandNames.GetValueOrDefault(b.BrandId),
+                        b.EventId, eventNames.GetValueOrDefault(b.EventId),
+                        CanCancel: canCancel, CancelCharge: charge,
+                        CancelNote: DoWhatta.API.Product.Apps.Konnet.Features.Bookings.CancellationPolicy.Note(charge, b.Amount, policy),
+                        CanConfirm: mineAsPartner && DoWhatta.API.Product.Apps.Konnet.Features.Bookings.BookingResponseRules.CanConfirm(b.Status, b.BookingDate, today),
+                        CanDecline: mineAsPartner && DoWhatta.API.Product.Apps.Konnet.Features.Bookings.BookingResponseRules.CanDecline(b.Status));
+                })
                 .ToList();
         }
 
@@ -280,7 +345,7 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
             {
                 var l = latest.GetValueOrDefault(a.Id);
                 return new HomeApartment(a.Id, a.ApartmentName, a.City, a.ContactPerson, a.ContactNumber,
-                    l?.IsListingEnabled ?? false, l?.IsSuspended ?? false, l?.ValidTo);
+                    l?.IsListingEnabled ?? false, l?.IsSuspended ?? false, l?.ValidTo, a.Photos);
             }).ToList();
         }
 

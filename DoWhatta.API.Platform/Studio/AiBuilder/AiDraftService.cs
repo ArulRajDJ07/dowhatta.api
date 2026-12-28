@@ -78,16 +78,21 @@ namespace DoWhatta.API.Studio.AiBuilder
         IDraftApplier applier,
         IAiDraftWriter writer,
         IUserContextProvider userContext,
+        IStudioProductAccess access,
         ILogger<AiDraftService> logger) : IAiDraftService, IscopedService
     {
-        public async Task<List<AiDraftResponse>> List(int productId, AiDraftStatus? status, CancellationToken ct = default) =>
-            (await drafts.ListByProduct(productId, status, ct)).Select(d => ToResponse(d, includeItems: false)).ToList();
+        public async Task<List<AiDraftResponse>> List(int productId, AiDraftStatus? status, CancellationToken ct = default)
+        {
+            await access.EnsureAsync(productId, ct);
+            return (await drafts.ListByProduct(productId, status, ct)).Select(d => ToResponse(d, includeItems: false)).ToList();
+        }
 
         public async Task<AiDraftResponse> Get(int productId, int draftId, CancellationToken ct = default) =>
             ToResponse(await Find(productId, draftId, ct), includeItems: true);
 
         public async Task<AiDraftResponse> Create(int productId, CreateDraftRequest request, CancellationToken ct = default)
         {
+            await access.EnsureAsync(productId, ct);
             if (string.IsNullOrWhiteSpace(request.Ask)) throw new ValidationException("Say what the draft should change (ask).");
             var payload = await builder.Build(productId, ct);
             if (payload.Product is null) throw new KeyNotFoundException($"Product {productId} not found.");
@@ -225,9 +230,12 @@ namespace DoWhatta.API.Studio.AiBuilder
             return await Get(productId, draftId, ct);
         }
 
-        private async Task<AiDraft> Find(int productId, int draftId, CancellationToken ct) =>
-            await drafts.GetWithItems(productId, draftId, ct)
-            ?? throw new KeyNotFoundException($"Product {productId} has no draft {draftId}.");
+        private async Task<AiDraft> Find(int productId, int draftId, CancellationToken ct)
+        {
+            await access.EnsureAsync(productId, ct);
+            return await drafts.GetWithItems(productId, draftId, ct)
+                ?? throw new KeyNotFoundException($"Product {productId} has no draft {draftId}.");
+        }
 
         private async Task<AiDraft> FindProposed(int productId, int draftId, CancellationToken ct)
         {

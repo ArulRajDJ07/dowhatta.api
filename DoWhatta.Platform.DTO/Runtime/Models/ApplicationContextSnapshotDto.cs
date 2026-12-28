@@ -24,6 +24,14 @@ namespace DoWhatta.Platform.DTO.Runtime.Models
         [JsonPropertyName("entities")] public List<EntityDto> Entities { get; set; } = new();
 
         [JsonPropertyName("landingRoute")] public string? LandingRoute { get; set; }
+
+        /// <summary>
+        /// Product-wide settings for the shell, from the "app" object of Product.WorkflowJson, e.g. {"footerLabels": false}.
+        /// Keys are the product's own; a reader uses what it knows and ignores the rest. Absent (null) when the product sets none,
+        /// and on snapshots published before this existed.
+        /// </summary>
+        [JsonPropertyName("appSettings"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Dictionary<string, System.Text.Json.JsonElement>? AppSettings { get; set; }
     }
 
     public sealed class RoutingPolicyDto
@@ -123,6 +131,14 @@ namespace DoWhatta.Platform.DTO.Runtime.Models
     {
         [JsonPropertyName("value")] public string Value { get; set; } = default!;
         [JsonPropertyName("text")] public string Text { get; set; } = default!;
+        /// <summary>Optional second line under the choice (choice screens, e.g. "Driving license required").</summary>
+        [JsonPropertyName("description"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Description { get; set; }
+        /// <summary>Optional icon class, e.g. "fas fa-motorcycle".</summary>
+        [JsonPropertyName("icon"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Icon { get; set; }
+        /// <summary>True when picking this choice asks the user to type their own value ("Other").</summary>
+        [JsonPropertyName("freeText"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? FreeText { get; set; }
+        /// <summary>Placeholder of that typed value.</summary>
+        [JsonPropertyName("placeholder"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Placeholder { get; set; }
     }
 
     public sealed class FieldOptionsSourceDto

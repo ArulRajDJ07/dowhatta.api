@@ -44,7 +44,7 @@ namespace DoWhatta.API.Product.Guard
 
                 if (string.IsNullOrWhiteSpace(text))
                 {
-                    if (f.IsRequired) Add(key, $"Enter {label.ToLowerInvariant()}");
+                    if (f.IsRequired) Add(key, RequiredMessage(f.FieldType, label));
                     continue;
                 }
 
@@ -76,11 +76,28 @@ namespace DoWhatta.API.Product.Guard
                     if (Num(rules, "min") is { } min && n < min) Add(key, $"{label} must be at least {min:0.##}");
                     if (Num(rules, "max") is { } max && n > max) Add(key, $"{label} must be at most {max:0.##}");
                 }
-                if ((Str(rules, "pattern") ?? Str(rules, "regex")) is { } pattern && SafeNoMatch(pattern, text)) Add(key, $"{label} is not in the expected format");
+                if ((Str(rules, "pattern") ?? Str(rules, "regex")) is { } pattern && SafeNoMatch(pattern, text)) Add(key, Str(rules, "message") ?? $"{label} is not in the expected format");
                 if (Flag(rules, "email") && !Email.IsMatch(text)) Add(key, "Enter a valid email address");
                 if (Flag(rules, "phone") && !Phone.IsMatch(text)) Add(key, "Enter a valid phone number");
             }
             return errors;
+        }
+
+        private static readonly string[] LeadingVerbs = { "select ", "choose ", "enter ", "upload ", "pick " };
+        private static readonly HashSet<string> ChoiceTypes = new(StringComparer.OrdinalIgnoreCase)
+            { "RadioButton", "DropDown", "Select", "MultiSelect", "ComboBox", "Dropdown" };
+
+        /// <summary>"Enter title", "Select vehicle", "Upload photo": the verb fits the field and a label that already starts with one isn't doubled.</summary>
+        private static string RequiredMessage(string? fieldType, string label)
+        {
+            var name = label.Trim();
+            var lower = name.ToLowerInvariant();
+            var verb = fieldType is not null && ChoiceTypes.Contains(fieldType) ? "Select"
+                     : fieldType is not null && fieldType.Contains("Upload", StringComparison.OrdinalIgnoreCase) ? "Upload"
+                     : "Enter";
+            var lead = LeadingVerbs.FirstOrDefault(v => lower.StartsWith(v, StringComparison.Ordinal));
+            if (lead is not null) { verb = char.ToUpperInvariant(lead[0]) + lead[1..^1]; lower = lower[lead.Length..]; }
+            return $"{verb} {lower}";
         }
 
         private static bool SafeNoMatch(string pattern, string text)

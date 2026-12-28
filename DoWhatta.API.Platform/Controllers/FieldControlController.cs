@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Authorization;
 
     [Route("api/platform/[controller]")]
     [ApiController]
-    [Authorize]
+    [Authorize(Policy = DoWhatta.API.Security.StudioBuilderPolicy.Name)]
     public class FieldControlController(IMediator mediator) : ControllerBase
     {
         [HttpGet("GetAll")]

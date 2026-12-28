@@ -67,6 +67,7 @@ namespace DoWhatta.API.Runtime
                 IsImmutable = s.IsImmutable,
                 RoutingPolicy = s.RoutingPolicy,
                 LandingRoute = s.LandingRoute,
+                AppSettings = s.AppSettings,
                 Features = features,
                 Navigation = new NavigationModelDto { Items = menus },
                 Roles = s.Roles.Select(r => new RoleDto { RoleKey = r.RoleKey, Name = r.Name, LandingRoute = r.LandingRoute }).ToList(),

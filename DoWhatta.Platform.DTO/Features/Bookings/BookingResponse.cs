@@ -14,5 +14,7 @@ namespace DoWhatta.Platform.DTO.Features.Bookings.Models
         public decimal Amount { get; set; }
         public string? CampaignNotes { get; set; }
         public string Status { get; set; } = default!;
+        /// <summary>The late-cancellation charge recorded on the booking (0 when none). A record only; no money is collected.</summary>
+        public decimal CancellationCharge { get; set; }
     }
 }

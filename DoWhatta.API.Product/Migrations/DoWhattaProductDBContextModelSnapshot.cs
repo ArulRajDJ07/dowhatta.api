@@ -22,6 +22,47 @@ namespace DoWhatta.API.Product.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("DoWhatta.Platform.Entities.AdminProfile", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset?>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("DisplayName")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("MobileKey")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<DateTimeOffset?>("ModifiedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("ModifiedBy")
+                        .HasColumnType("int");
+
+                    b.Property<int>("OrganizationId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ProfilePhoto")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizationId", "MobileKey")
+                        .IsUnique();
+
+                    b.ToTable("AdminProfile", (string)null);
+                });
+
             modelBuilder.Entity("DoWhatta.Platform.Entities.Amenities", b =>
                 {
                     b.Property<int>("Id")
@@ -171,6 +212,14 @@ namespace DoWhatta.API.Product.Migrations
                         .HasColumnType("bit")
                         .HasDefaultValue(false);
 
+                    b.Property<decimal?>("Latitude")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("decimal(9,6)");
+
+                    b.Property<decimal?>("Longitude")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("decimal(9,6)");
+
                     b.Property<int>("MaxVisitorsAllowed")
                         .HasColumnType("int");
 
@@ -186,14 +235,25 @@ namespace DoWhatta.API.Product.Migrations
                     b.Property<int>("OrganizationId")
                         .HasColumnType("int");
 
+                    b.Property<string>("Photos")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
                     b.Property<string>("Pincode")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("SecurityProtocols")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("State")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<string>("SupportedEventTypes")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("TotalHouseholds")
+                        .HasColumnType("int");
 
                     b.HasKey("Id");
 
@@ -381,6 +441,12 @@ namespace DoWhatta.API.Product.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
 
+                    b.Property<decimal>("CancellationCharge")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasDefaultValue(0m);
+
                     b.Property<DateTimeOffset?>("CreatedAt")
                         .HasColumnType("datetimeoffset");
 
@@ -415,6 +481,11 @@ namespace DoWhatta.API.Product.Migrations
                     b.HasIndex("OrganizationId", "BrandId");
 
                     b.HasIndex("OrganizationId", "EventId");
+
+                    b.HasIndex("OrganizationId", "ApartmentId", "BookingDate", "TimeSlot")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Booking_LiveSlot")
+                        .HasFilter("[Status] <> 'Cancelled'");
 
                     b.ToTable("Booking", (string)null);
                 });
@@ -587,6 +658,11 @@ namespace DoWhatta.API.Product.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("ApprovalStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<string>("BankName")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
@@ -650,6 +726,10 @@ namespace DoWhatta.API.Product.Migrations
                     b.Property<int>("OrganizationId")
                         .HasColumnType("int");
 
+                    b.Property<string>("PanCard")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<string>("Pincode")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
@@ -674,6 +754,55 @@ namespace DoWhatta.API.Product.Migrations
                     b.HasIndex("OrganizationId");
 
                     b.ToTable("FieldPartner", (string)null);
+                });
+
+            modelBuilder.Entity("DoWhatta.Platform.Entities.FieldPartnerLocation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal?>("AccuracyMeters")
+                        .HasPrecision(8, 1)
+                        .HasColumnType("decimal(8,1)");
+
+                    b.Property<DateTime>("ConsentedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTimeOffset?>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("FieldPartnerId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("Latitude")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("decimal(9,6)");
+
+                    b.Property<decimal?>("Longitude")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("decimal(9,6)");
+
+                    b.Property<DateTimeOffset?>("ModifiedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("ModifiedBy")
+                        .HasColumnType("int");
+
+                    b.Property<int>("OrganizationId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("RecordedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizationId", "FieldPartnerId")
+                        .IsUnique();
+
+                    b.ToTable("FieldPartnerLocation", (string)null);
                 });
 
             modelBuilder.Entity("DoWhatta.Platform.Entities.Maintenance", b =>
@@ -902,6 +1031,55 @@ namespace DoWhatta.API.Product.Migrations
                     b.HasIndex("OrganizationId", "BrandId");
 
                     b.ToTable("PromotionPost", (string)null);
+                });
+
+            modelBuilder.Entity("DoWhatta.Platform.Entities.PromotionReply", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ApartmentId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("AuthorRole")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTimeOffset?>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Decision")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("Message")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTimeOffset?>("ModifiedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("ModifiedBy")
+                        .HasColumnType("int");
+
+                    b.Property<int>("OrganizationId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PromotionPostId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizationId");
+
+                    b.HasIndex("OrganizationId", "PromotionPostId", "ApartmentId");
+
+                    b.ToTable("PromotionReply", (string)null);
                 });
 
             modelBuilder.Entity("DoWhatta.Platform.Entities.Authorization.ProductUserPermission", b =>

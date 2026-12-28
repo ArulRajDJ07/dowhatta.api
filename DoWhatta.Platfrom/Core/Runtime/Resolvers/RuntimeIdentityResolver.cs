@@ -40,8 +40,12 @@ namespace DoWhatta.Platform.Core.Runtime.Resolvers
         public string? GetDisplayName()
         {
             var user = RequireUser();
-            return user.Identity?.Name ?? user.FindFirstValue("name") ?? user.FindFirstValue(ClaimTypes.Name);
+            // Tokens carry no name today, so a signed-in user is shown by email, then by mobile number, never as blank.
+            return NonBlank(user.Identity?.Name) ?? NonBlank(user.FindFirstValue("name")) ?? NonBlank(user.FindFirstValue(ClaimTypes.Name))
+                   ?? NonBlank(user.FindFirstValue(ClaimTypes.Email)) ?? NonBlank(user.FindFirstValue(ClaimTypes.MobilePhone));
         }
+
+        private static string? NonBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
 
         public long GetOrganizationIdOrThrow()
         {

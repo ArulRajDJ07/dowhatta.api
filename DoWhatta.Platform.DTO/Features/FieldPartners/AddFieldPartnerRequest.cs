@@ -50,6 +50,9 @@ namespace DoWhatta.Platform.DTO.Features.FieldPartners.Models
         [Required]
         public string DrivingLicense { get; set; }
 
+        /// <summary>File id of the PAN card (optional).</summary>
+        public string? PanCard { get; set; }
+
         
         public string? RCBook { get; set; }
 

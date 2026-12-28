@@ -28,6 +28,8 @@
         public bool IsBookingAdvanceRequired { get; set; }
 
         public decimal BookingCharges { get; set; }
+        public decimal? Latitude { get; set; }
+        public decimal? Longitude { get; set; }
 
         public int BookingWindowDays { get; set; }
 
@@ -36,5 +38,11 @@
         public int MaxVisitorsAllowed { get; set; }
 
         public string? SecurityProtocols { get; set; }
+
+        public string? State { get; set; }
+
+        public int? TotalHouseholds { get; set; }
+
+        public string? Photos { get; set; }
         }
     }
