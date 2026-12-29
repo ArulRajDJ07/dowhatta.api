@@ -78,6 +78,7 @@ namespace DoWhatta.API.Product.Tests
             Assert.Equal("Heights", card.ApartmentName);
             Assert.Equal("9990000007", card.ContactNumber);
             Assert.Null(card.Latitude);   // no coordinates on this task or apartment
+            Assert.Equal("12 Road", card.MapQuery);   // so Navigate falls back to the address
         }
 
         [Fact]
@@ -151,6 +152,7 @@ namespace DoWhatta.API.Product.Tests
             Assert.Equal("1 booked, 1 pending", days[0].Label);
             Assert.Equal("pending", days[1].Status);
             Assert.Equal("free", days[2].Status);
+            Assert.NotEqual("Free", days[2].Label);   // the strip already says Free once, as the status
             Assert.Equal("2026-12-29", days[0].Date);
             Assert.Equal(31, (await svc.ApartmentPartner(CallerOf("9990000005", KonnetCaller.ApartmentPartner), Today, 500))!.Count);
         }
@@ -174,6 +176,18 @@ namespace DoWhatta.API.Product.Tests
 
             Assert.Equal(new AdminBookingsWeek(1, 1, 300m), home.Bookings);
             Assert.Equal(["Idle"], home.IdlePartners!.Select(p => p.FullName).ToArray());
+        }
+
+        [Fact]
+        public void Map_query_prefers_coordinates_then_the_task_address_then_the_apartments()
+        {
+            var apt = new Apartments { ApartmentName = "A", Address = "5 Lake Rd", City = "Madurai", Pincode = "625001", Latitude = 9.9m, Longitude = 78.1m };
+            Assert.Equal("9.9,78.1", KonnetHomeService.MapQuery(new PartnerTask { Address = "x" }, apt));
+            Assert.Equal("13.5,80.5", KonnetHomeService.MapQuery(new PartnerTask { Latitude = 13.5m, Longitude = 80.5m }, apt));
+            apt.Latitude = null; apt.Longitude = null;
+            Assert.Equal("12 Road", KonnetHomeService.MapQuery(new PartnerTask { Address = " 12 Road " }, apt));
+            Assert.Equal("5 Lake Rd, Madurai, 625001", KonnetHomeService.MapQuery(new PartnerTask(), apt));
+            Assert.Null(KonnetHomeService.MapQuery(new PartnerTask(), null));
         }
     }
 }

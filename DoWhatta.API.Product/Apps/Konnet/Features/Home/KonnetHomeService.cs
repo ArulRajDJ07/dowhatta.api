@@ -30,7 +30,7 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
     /// home can draw it with the same card list as everything else.
     /// </summary>
     public sealed record NextTaskCard(int Id, string Title, string Status, string When, string? Place, string? ApartmentName, string? ContactPerson, string? ContactNumber,
-        decimal? Latitude = null, decimal? Longitude = null);
+        decimal? Latitude = null, decimal? Longitude = null, string? MapQuery = null);
 
     public sealed record HomeBooking(int Id, DateTime BookingDate, string TimeSlot, string Status, decimal Amount,
         int ApartmentId, string? ApartmentName, int BrandId, string? BrandName, int EventId, string? EventName,
@@ -183,6 +183,20 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
                 next is null ? new() : [await NextCard(next, day, ct)]);
         }
 
+        /// <summary>
+        /// What Navigate opens the map on: the task's coordinates, else the apartment's, else an address (the task's, else the apartment's with its city and pincode).
+        /// Null when there is nothing to look up, so the button is not drawn.
+        /// </summary>
+        public static string? MapQuery(PartnerTask t, Apartments? apartment)
+        {
+            if ((t.Latitude ?? apartment?.Latitude) is { } lat && (t.Longitude ?? apartment?.Longitude) is { } lng)
+                return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{lat},{lng}");
+            var parts = !string.IsNullOrWhiteSpace(t.Address) ? new[] { t.Address }
+                : apartment is null ? Array.Empty<string?>() : new[] { apartment.Address, apartment.City, apartment.Pincode };
+            var text = string.Join(", ", parts.Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p!.Trim()));
+            return text.Length == 0 ? null : text;
+        }
+
         private async Task<NextTaskCard> NextCard(PartnerTask t, DateTime day, CancellationToken ct)
         {
             var apartment = t.ApartmentId is { } id ? (await apartments.FindAllAsync(a => a.Id == id, ct)).FirstOrDefault() : null;
@@ -190,7 +204,7 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
             var dayText = date == day ? "Today" : date == day.AddDays(1) ? "Tomorrow" : date.ToString("ddd d MMM", System.Globalization.CultureInfo.InvariantCulture);
             var when = t.StartTime is { } start ? $"{dayText} · {start:hh\\:mm}" : dayText;
             return new NextTaskCard(t.Id, t.Title, t.Status, when,
-                string.IsNullOrWhiteSpace(t.Address) ? t.Location : t.Address, apartment?.ApartmentName, apartment?.ContactPerson, apartment?.ContactNumber, t.Latitude ?? apartment?.Latitude, t.Longitude ?? apartment?.Longitude);
+                string.IsNullOrWhiteSpace(t.Address) ? t.Location : t.Address, apartment?.ApartmentName, apartment?.ContactPerson, apartment?.ContactNumber, t.Latitude ?? apartment?.Latitude, t.Longitude ?? apartment?.Longitude, MapQuery(t, apartment));
         }
 
         public async Task<ApartmentPartnerHome> ApartmentPartner(KonnetCaller caller, DateTime date, CancellationToken ct = default)

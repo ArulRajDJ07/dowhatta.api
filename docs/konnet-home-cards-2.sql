@@ -33,7 +33,7 @@ DECLARE @AdminUrl nvarchar(100) = N'/api/product/konnet/home/admin', @FpUrl nvar
 DECLARE @DayStatus nvarchar(max) = N'[{"Text":"Booked","Value":"booked","Style":"success"},{"Text":"Pending","Value":"pending","Style":"warning"},{"Text":"Free","Value":"free","Style":"info"}]';
 DECLARE @BookingStatus nvarchar(max) = N'[{"Text":"Confirmed","Value":"Confirmed","Style":"success"},{"Text":"Pending","Value":"Pending","Style":"warning"},{"Text":"Cancelled","Value":"Cancelled","Style":"danger"}]';
 DECLARE @Start nvarchar(max) = N'[{"key":"start","label":"Start","style":"success","httpMethod":"PATCH","url":"/api/product/partnertask/{{Row.id}}/status","body":{"status":"In Progress"},"hideWhen":{"status":["In Progress","Check-in","Completed"]}},'
-  + N'{"key":"navigate","label":"Navigate","href":"https://www.google.com/maps/dir/?api=1&destination={{Row.latitude}},{{Row.longitude}}"},'
+  + N'{"key":"navigate","label":"Navigate","href":"https://www.google.com/maps/dir/?api=1&destination={{Row.mapQuery}}"},'
   + N'{"key":"call","label":"Call","href":"tel:{{Row.contactNumber}}"}]';
 DECLARE @Cancel nvarchar(max) = N'[{"key":"cancel","label":"Cancel booking","style":"danger","httpMethod":"POST","url":"/api/product/booking/{{Row.id}}/cancel","confirm":"Cancel this booking?","hideWhen":{"canCancel":"false"}}]';
 
