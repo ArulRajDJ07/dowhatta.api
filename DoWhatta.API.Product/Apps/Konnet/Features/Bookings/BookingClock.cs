@@ -20,5 +20,18 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Bookings
             }
             return now.Date;
         }
+
+        /// <summary>The time of day now in the product's time zone (UTC when none is set), to compare with a task's start time.</summary>
+        public static TimeSpan TimeOfDay(string? timeZoneId, DateTime? utcNow = null)
+        {
+            var now = DateTime.SpecifyKind(utcNow ?? DateTime.UtcNow, DateTimeKind.Utc);
+            if (!string.IsNullOrWhiteSpace(timeZoneId))
+            {
+                try { return TimeZoneInfo.ConvertTimeFromUtc(now, TimeZoneInfo.FindSystemTimeZoneById(timeZoneId.Trim())).TimeOfDay; }
+                catch (TimeZoneNotFoundException) { }
+                catch (InvalidTimeZoneException) { }
+            }
+            return now.TimeOfDay;
+        }
     }
 }

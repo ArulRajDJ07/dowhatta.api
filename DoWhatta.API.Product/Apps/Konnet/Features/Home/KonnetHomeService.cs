@@ -23,7 +23,14 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
     /// has no field partner record yet (onboarding not finished); the lists are then empty.
     /// </summary>
     public sealed record FieldPartnerHome(DateTime Date, FieldPartnerHomeProfile? Profile, TaskProgress TodayProgress, HomeTask? NextTask,
-        List<HomeTask> MyTasks, List<HomeTask> UpcomingTasks, List<HomeApartment> MyApartments, int ApartmentsAdded);
+        List<HomeTask> MyTasks, List<HomeTask> UpcomingTasks, List<HomeApartment> MyApartments, int ApartmentsAdded, string? Notice = null, List<NextTaskCard>? NextUp = null);
+
+    /// <summary>
+    /// The "Up next" card, ready to draw: when ("Today · 10:30"), where, which apartment and who to contact there. A list of zero or one row, so the
+    /// home can draw it with the same card list as everything else.
+    /// </summary>
+    public sealed record NextTaskCard(int Id, string Title, string Status, string When, string? Place, string? ApartmentName, string? ContactPerson, string? ContactNumber,
+        decimal? Latitude = null, decimal? Longitude = null, string? MapQuery = null);
 
     public sealed record HomeBooking(int Id, DateTime BookingDate, string TimeSlot, string Status, decimal Amount,
         int ApartmentId, string? ApartmentName, int BrandId, string? BrandName, int EventId, string? EventName,
@@ -35,7 +42,14 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
     /// The apartment partner home: the partner's apartments (by contact number) with their listing state, upcoming
     /// bookings for them, and counts.
     /// </summary>
-    public sealed record ApartmentPartnerHome(DateTime Date, ApartmentPartnerSummary Summary, List<HomeApartment> MyApartments, List<HomeBooking> UpcomingBookings);
+    public sealed record ApartmentPartnerHome(DateTime Date, ApartmentPartnerSummary Summary, List<HomeApartment> MyApartments, List<HomeBooking> UpcomingBookings,
+        List<HomeBooking>? Requests = null, PartnerEarnings? Earnings = null);
+
+    /// <summary>
+    /// What the partner's apartments earn from bookings: confirmed this month and last month, and what is still to come (Pending and Confirmed from today).
+    /// Cancelled bookings add nothing. Amounts are the bookings' own Amount; no payout or commission is worked out.
+    /// </summary>
+    public sealed record PartnerEarnings(decimal ThisMonth, decimal LastMonth, decimal Upcoming);
 
     /// <summary>
     /// The brand partner's bookings that are still on, from today: Pending and Confirmed (a booking ended by the brand or declined
@@ -44,7 +58,7 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
     public sealed record BrandPartnerSummary(int UpcomingBookings, int Pending, int Confirmed, decimal UpcomingAmount);
 
     /// <summary>The brand partner's home: the summary for the brands that have the caller's number as phone. All zero when there is none.</summary>
-    public sealed record BrandPartnerHome(DateTime Date, BrandPartnerSummary Summary);
+    public sealed record BrandPartnerHome(DateTime Date, BrandPartnerSummary Summary, string? Notice = null, List<HomeBooking>? NextBooking = null);
 
     public sealed record PartnerLocation(int TaskId, int FieldPartnerId, string? FieldPartnerName, string Title, string Status, decimal Latitude, decimal Longitude);
 
@@ -56,7 +70,20 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
     /// ApartmentPartnerCount counts distinct apartment contact numbers, as apartment partners have no table of their own.
     /// </summary>
     public sealed record AdminHome(DateTime Date, AdminCounts Counts, TaskProgress TodayProgress, List<PartnerLocation> LiveLocations,
-        PartnerTrend? FieldPartnerTrend = null, List<PartnerActivityRow>? PartnerActivity = null, List<TodayTaskRow>? TodayTasks = null);
+        PartnerTrend? FieldPartnerTrend = null, List<PartnerActivityRow>? PartnerActivity = null, List<TodayTaskRow>? TodayTasks = null, List<AttentionItem>? Attention = null,
+        AdminBookingsWeek? Bookings = null, List<IdlePartnerRow>? IdlePartners = null);
+
+    /// <summary>Booking requests for the 7 days from the day shown: Confirmed and Pending counts, and the confirmed value. Cancelled ones are left out.</summary>
+    public sealed record AdminBookingsWeek(int Confirmed, int Pending, decimal Value);
+
+    /// <summary>An approved field partner with no task on the day shown.</summary>
+    public sealed record IdlePartnerRow(int PartnerId, string FullName, string? City);
+
+    /// <summary>
+    /// One line of the Admin's "Needs your attention" list: what is waiting, how many, how urgent ("warning" or "danger") and the page that clears it.
+    /// Only things with a count above zero are sent.
+    /// </summary>
+    public sealed record AttentionItem(string Key, string Title, int Count, string Severity, string Route);
 
     /// <summary>One of today's tasks for the Admin's "Today's tasks" panel. Unlike <see cref="PartnerLocation"/> it does not need coordinates.</summary>
     public sealed record TodayTaskRow(int TaskId, int FieldPartnerId, string? FieldPartnerName, string Title, string Status);
@@ -151,7 +178,33 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
                 today.Select(t => ToTask(t, apartmentNames)).ToList(),
                 upcoming.Select(t => ToTask(t, apartmentNames)).ToList(),
                 homeApartments,
-                mine.Count);
+                mine.Count,
+                ApprovalNotice(partner.ApprovalStatus, "profile"),
+                next is null ? new() : [await NextCard(next, day, ct)]);
+        }
+
+        /// <summary>
+        /// What Navigate opens the map on: the task's coordinates, else the apartment's, else an address (the task's, else the apartment's with its city and pincode).
+        /// Null when there is nothing to look up, so the button is not drawn.
+        /// </summary>
+        public static string? MapQuery(PartnerTask t, Apartments? apartment)
+        {
+            if ((t.Latitude ?? apartment?.Latitude) is { } lat && (t.Longitude ?? apartment?.Longitude) is { } lng)
+                return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{lat},{lng}");
+            var parts = !string.IsNullOrWhiteSpace(t.Address) ? new[] { t.Address }
+                : apartment is null ? Array.Empty<string?>() : new[] { apartment.Address, apartment.City, apartment.Pincode };
+            var text = string.Join(", ", parts.Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p!.Trim()));
+            return text.Length == 0 ? null : text;
+        }
+
+        private async Task<NextTaskCard> NextCard(PartnerTask t, DateTime day, CancellationToken ct)
+        {
+            var apartment = t.ApartmentId is { } id ? (await apartments.FindAllAsync(a => a.Id == id, ct)).FirstOrDefault() : null;
+            var date = t.ScheduledDate.Date;
+            var dayText = date == day ? "Today" : date == day.AddDays(1) ? "Tomorrow" : date.ToString("ddd d MMM", System.Globalization.CultureInfo.InvariantCulture);
+            var when = t.StartTime is { } start ? $"{dayText} · {start:hh\\:mm}" : dayText;
+            return new NextTaskCard(t.Id, t.Title, t.Status, when,
+                string.IsNullOrWhiteSpace(t.Address) ? t.Location : t.Address, apartment?.ApartmentName, apartment?.ContactPerson, apartment?.ContactNumber, t.Latitude ?? apartment?.Latitude, t.Longitude ?? apartment?.Longitude, MapQuery(t, apartment));
         }
 
         public async Task<ApartmentPartnerHome> ApartmentPartner(KonnetCaller caller, DateTime date, CancellationToken ct = default)
@@ -175,6 +228,14 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
             var eventNames = (await events.FindAllAsync(ct)).ToDictionary(e => e.Id, e => e.EventName);
             var apartmentNames = mine.ToDictionary(a => a.Id, a => a.ApartmentName);
 
+            var today = Bookings.BookingClock.Today(config?[Bookings.BookingClock.Setting]);
+            HomeBooking ToHome(Booking b) => new(b.Id, b.BookingDate, b.TimeSlot, b.Status, b.Amount,
+                b.ApartmentId, apartmentNames.GetValueOrDefault(b.ApartmentId),
+                b.BrandId, brandNames.GetValueOrDefault(b.BrandId),
+                b.EventId, eventNames.GetValueOrDefault(b.EventId),
+                CanConfirm: Bookings.BookingResponseRules.CanConfirm(b.Status, b.BookingDate, today),
+                CanDecline: Bookings.BookingResponseRules.CanDecline(b.Status));
+
             var summary = new ApartmentPartnerSummary(
                 mine.Count,
                 homeApartments.Count(a => a.IsListingEnabled && !a.IsSuspended),
@@ -182,11 +243,13 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
                 upcoming.Count(b => string.Equals(b.Status, Pending, StringComparison.OrdinalIgnoreCase)),
                 upcoming.Sum(b => b.Amount));
 
-            return new ApartmentPartnerHome(day, summary, homeApartments,
-                upcoming.Take(UpcomingLimit).Select(b => new HomeBooking(b.Id, b.BookingDate, b.TimeSlot, b.Status, b.Amount,
-                    b.ApartmentId, apartmentNames.GetValueOrDefault(b.ApartmentId),
-                    b.BrandId, brandNames.GetValueOrDefault(b.BrandId),
-                    b.EventId, eventNames.GetValueOrDefault(b.EventId))).ToList());
+            // Requests: the Pending ones, soonest first, each with Confirm / Decline flags the home's buttons read.
+            var requests = upcoming.Where(b => Bookings.BookingResponseRules.IsPending(b.Status)).Take(UpcomingLimit).Select(ToHome).ToList();
+            var monthStart = new DateTime(day.Year, day.Month, 1);
+            var all = ids.Count == 0 ? new List<Booking>() : (await bookings.FindAllAsync(b => ids.Contains(b.ApartmentId) && b.BookingDate >= monthStart.AddMonths(-1) && b.BookingDate < monthStart.AddMonths(1), ct)).ToList();
+            decimal Confirmed(DateTime from, DateTime to) => all.Where(b => Bookings.BookingResponseRules.IsConfirmed(b.Status) && b.BookingDate >= from && b.BookingDate < to).Sum(b => b.Amount);
+            var earnings = new PartnerEarnings(Confirmed(monthStart, monthStart.AddMonths(1)), Confirmed(monthStart.AddMonths(-1), monthStart), summary.UpcomingAmount);
+            return new ApartmentPartnerHome(day, summary, homeApartments, upcoming.Take(UpcomingLimit).Select(ToHome).ToList(), requests, earnings);
         }
 
         public async Task<BrandPartnerHome> BrandPartner(KonnetCaller caller, DateTime date, CancellationToken ct = default)
@@ -199,14 +262,35 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
                 ? new List<Booking>()
                 : (await bookings.FindAllAsync(b => myBrandIds.Contains(b.BrandId) && b.BookingDate >= day, ct))
                     .Where(b => !DoWhatta.API.Product.Apps.Konnet.Features.Bookings.BookingResponseRules.IsCancelled(b.Status)).ToList();
+            var myBrands = caller.Mobile is null ? new List<Brand>() : (await brands.FindAllAsync(ct)).Where(b => caller.IsMine(b.Phone)).ToList();
+            // The soonest booking still on, with the cancel flag and the cancellation note the Bookings list uses.
+            var nextBooking = (await MyBookings(caller, ct))
+                .Where(b => b.BookingDate.Date >= day && !Bookings.BookingResponseRules.IsCancelled(b.Status) && myBrandIds.Contains(b.BrandId))
+                .OrderBy(b => b.BookingDate).ThenBy(b => b.Id).Take(1).ToList();
+            var brandNotice = myBrands.Count == 0 || myBrands.Any(b => string.Equals(b.Status, ApprovalStatuses.Approved, StringComparison.OrdinalIgnoreCase))
+                ? null
+                : ApprovalNotice(myBrands.Any(b => string.Equals(b.Status, ApprovalStatuses.Pending, StringComparison.OrdinalIgnoreCase)) ? ApprovalStatuses.Pending : ApprovalStatuses.Rejected, "brand");
             return new BrandPartnerHome(day, new BrandPartnerSummary(
                 upcoming.Count,
                 upcoming.Count(b => DoWhatta.API.Product.Apps.Konnet.Features.Bookings.BookingResponseRules.IsPending(b.Status)),
                 upcoming.Count(b => DoWhatta.API.Product.Apps.Konnet.Features.Bookings.BookingResponseRules.IsConfirmed(b.Status)),
-                upcoming.Sum(b => b.Amount)));
+                upcoming.Sum(b => b.Amount)), brandNotice, nextBooking);
         }
 
-        public async Task<AdminHome> Admin(DateTime date, CancellationToken ct = default)
+        /// <summary>
+        /// What a partner or brand that is not approved yet is told on their home ("profile" or "brand"). Null once approved, so the notice
+        /// section (which shows only when the text exists) disappears by itself.
+        /// </summary>
+        public static string? ApprovalNotice(string? status, string what) =>
+            string.Equals(status, ApprovalStatuses.Approved, StringComparison.OrdinalIgnoreCase) ? null
+            : string.Equals(status, ApprovalStatuses.Rejected, StringComparison.OrdinalIgnoreCase)
+                ? $"Your {what} was not approved. Please contact Konnet support."
+                : $"Your {what} is waiting for approval. You will be able to use everything once the Admin approves it.";
+
+        public Task<AdminHome> Admin(DateTime date, CancellationToken ct = default) => Admin(date, ct, null);
+
+        /// <summary>As <see cref="Admin(DateTime, CancellationToken)"/>, with the current instant given (tests); null means now.</summary>
+        public async Task<AdminHome> Admin(DateTime date, CancellationToken ct, DateTime? nowUtc)
         {
             var day = date.Date;
             var partners = (await fieldPartners.FindAllAsync(p => !p.IsDeleted, ct)).ToList();
@@ -232,7 +316,45 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
             var todayRows = today.OrderBy(t => t.StartTime ?? TimeSpan.MaxValue).ThenBy(t => t.Id)
                 .Select(t => new TodayTaskRow(t.Id, t.FieldPartnerId, names.GetValueOrDefault(t.FieldPartnerId), t.Title, t.Status)).ToList();
 
-            return new AdminHome(day, counts, Progress(today), locations, Trend(partners, day), AdminPartnerOverview.Activity(partners, today), todayRows);
+            var zone = config?[Bookings.BookingClock.Setting];
+            var attention = await Attention(partners, allBrands, counts, today, day, nowUtc ?? DateTime.UtcNow, zone, ct);
+            var week = (await bookings.FindAllAsync(b => b.BookingDate >= day && b.BookingDate < day.AddDays(7), ct)).Where(b => !Bookings.BookingResponseRules.IsCancelled(b.Status)).ToList();
+            var thisWeek = new AdminBookingsWeek(week.Count(b => Bookings.BookingResponseRules.IsConfirmed(b.Status)),
+                week.Count(b => Bookings.BookingResponseRules.IsPending(b.Status)), week.Where(b => Bookings.BookingResponseRules.IsConfirmed(b.Status)).Sum(b => b.Amount));
+            var busy = today.Select(t => t.FieldPartnerId).ToHashSet();
+            var idle = partners.Where(p => string.Equals(p.ApprovalStatus, ApprovalStatuses.Approved, StringComparison.OrdinalIgnoreCase) && !busy.Contains(p.Id))
+                .OrderBy(p => p.FullName).Select(p => new IdlePartnerRow(p.Id, p.FullName, p.City)).ToList();
+            return new AdminHome(day, counts, Progress(today), locations, Trend(partners, day), AdminPartnerOverview.Activity(partners, today), todayRows, attention, thisWeek, idle);
+        }
+
+        /// <summary>
+        /// The Admin's "Needs your attention" list, most urgent first; only lines with something waiting. Overdue = today's tasks not done and
+        /// not under way whose start time has passed (product time zone, only when the day shown is that zone's today). Stale = booking
+        /// requests still Pending 24 hours after they were made, for a date not yet past.
+        /// </summary>
+        private async Task<List<AttentionItem>> Attention(List<FieldPartner> partners, List<Brand> allBrands, AdminCounts counts, List<PartnerTask> today,
+            DateTime day, DateTime nowUtc, string? zone, CancellationToken ct)
+        {
+            var list = new List<AttentionItem>();
+            var localToday = Bookings.BookingClock.Today(zone, nowUtc);
+            var overdue = 0;
+            if (day == localToday)
+            {
+                var clock = Bookings.BookingClock.TimeOfDay(zone, nowUtc);
+                overdue = today.Count(t => !IsCompleted(t) && t.StartTime is { } start && start < clock
+                    && !LiveLocation.LiveLocationService.UnderWay.Contains(t.Status, StringComparer.OrdinalIgnoreCase));
+            }
+            var cutoff = nowUtc.AddHours(-24);
+            var stale = (await bookings.FindAllAsync(b => b.BookingDate >= day, ct))
+                .Count(b => Bookings.BookingResponseRules.IsPending(b.Status) && b.CreatedAt is { } c && c.UtcDateTime < cutoff);
+            var partnerApprovals = partners.Count(p => string.Equals(p.ApprovalStatus, ApprovalStatuses.Pending, StringComparison.OrdinalIgnoreCase));
+            void Add(string key, string title, int n, string severity, string route) { if (n > 0) list.Add(new AttentionItem(key, title, n, severity, route)); }
+            Add("overdueTasks", overdue == 1 ? "1 task is overdue" : $"{overdue} tasks are overdue", overdue, "danger", "admin/tasks");
+            Add("partnerApprovals", partnerApprovals == 1 ? "1 partner waiting for approval" : $"{partnerApprovals} partners waiting for approval", partnerApprovals, "warning", "field-partners");
+            Add("brandApprovals", counts.PendingApprovals == 1 ? "1 brand waiting for approval" : $"{counts.PendingApprovals} brands waiting for approval", counts.PendingApprovals, "warning", "admin/approvals");
+            Add("apartmentChanges", counts.ApartmentChangesNeedingAttention == 1 ? "1 apartment change to review" : $"{counts.ApartmentChangesNeedingAttention} apartment changes to review", counts.ApartmentChangesNeedingAttention, "warning", "admin/apartments");
+            Add("staleBookings", stale == 1 ? "1 booking request unanswered for 24 hours" : $"{stale} booking requests unanswered for 24 hours", stale, "warning", "admin/bookings");
+            return list;
         }
 
         private static PartnerTrend Trend(List<FieldPartner> partners, DateTime day)
