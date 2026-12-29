@@ -36,7 +36,7 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
                 var on = live.Where(b => b.BookingDate.Date == d).ToList();
                 var booked = on.Count(b => BookingResponseRules.IsConfirmed(b.Status));
                 var status = booked > 0 ? "booked" : on.Count > 0 ? "pending" : "free";
-                var label = status == "free" ? "Free" : status == "booked" ? $"{booked} booked" + (on.Count > booked ? $", {on.Count - booked} pending" : "") : $"{on.Count} pending";
+                var label = status == "free" ? "No bookings" : status == "booked" ? $"{booked} booked" + (on.Count > booked ? $", {on.Count - booked} pending" : "") : $"{on.Count} pending";
                 return new CalendarDay(d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), d.ToString("ddd d MMM", CultureInfo.InvariantCulture), status, on.Count, label);
             }).ToList();
         }
