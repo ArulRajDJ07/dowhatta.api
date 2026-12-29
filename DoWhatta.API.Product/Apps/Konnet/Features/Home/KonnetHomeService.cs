@@ -290,8 +290,8 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
                 .Count(b => Bookings.BookingResponseRules.IsPending(b.Status) && b.CreatedAt is { } c && c.UtcDateTime < cutoff);
             var partnerApprovals = partners.Count(p => string.Equals(p.ApprovalStatus, ApprovalStatuses.Pending, StringComparison.OrdinalIgnoreCase));
             void Add(string key, string title, int n, string severity, string route) { if (n > 0) list.Add(new AttentionItem(key, title, n, severity, route)); }
-            Add("overdueTasks", overdue == 1 ? "1 task is overdue" : $"{overdue} tasks are overdue", overdue, "danger", "admin/dashboard");
-            Add("partnerApprovals", partnerApprovals == 1 ? "1 partner waiting for approval" : $"{partnerApprovals} partners waiting for approval", partnerApprovals, "warning", "admin/approvals");
+            Add("overdueTasks", overdue == 1 ? "1 task is overdue" : $"{overdue} tasks are overdue", overdue, "danger", "admin/tasks");
+            Add("partnerApprovals", partnerApprovals == 1 ? "1 partner waiting for approval" : $"{partnerApprovals} partners waiting for approval", partnerApprovals, "warning", "field-partners");
             Add("brandApprovals", counts.PendingApprovals == 1 ? "1 brand waiting for approval" : $"{counts.PendingApprovals} brands waiting for approval", counts.PendingApprovals, "warning", "admin/approvals");
             Add("apartmentChanges", counts.ApartmentChangesNeedingAttention == 1 ? "1 apartment change to review" : $"{counts.ApartmentChangesNeedingAttention} apartment changes to review", counts.ApartmentChangesNeedingAttention, "warning", "admin/apartments");
             Add("staleBookings", stale == 1 ? "1 booking request unanswered for 24 hours" : $"{stale} booking requests unanswered for 24 hours", stale, "warning", "admin/bookings");

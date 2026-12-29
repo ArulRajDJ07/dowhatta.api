@@ -6,7 +6,7 @@
    section types, list rules (OnRowClick, rowActions with hideWhen) and render conditions that every product already has.
 
    1. Summary on top, on all four homes (a section keeps its place by DisplayOrder; the new ones use -100.. so they sit above the rest):
-        Admin           Partner counts, then Needs your attention
+        Admin           Welcome, Partners (the visible tiles), then Needs your attention
         Field Partner   Summary (new tiles: tasks today, done today, apartments added), then Notice, then Today's progress
         Apartment       Summary, Upcoming amount, then Booking requests
         Brand           Summary, Upcoming amount (already first), then Notice
@@ -17,6 +17,11 @@
       Apartment Partner role gets CanEdit on home/apartment-partner.
    4. "Notice" (new, one Label, shown only while the API sends text): Field Partner ("Your profile is waiting for approval...") and Brand Partner
       ("Your brand is waiting for approval..."). The label's RenderConditionExpression is "Fields.Notice", as the Add Apartment profile notice.
+      It is a Plain section with an EMPTY title and an empty field name, so an approved partner sees nothing (no empty card) and an unapproved one sees
+      the message once (checked by rendering the page). Such a section is found by its empty title. A first version of this script called it "Notice"
+      as a titled card; this run renames that one in place.
+   5. Attention rows open: overdue tasks -> admin/tasks, partner approvals -> field-partners, brand approvals -> admin/approvals (brands), apartment changes
+      -> admin/apartments, stale bookings -> admin/bookings (set in the API).
    Field types (PageFieldType): 2 Label, 60 Button (tile). Section layoutTemplate: 7 Tiles, 8 Cards. */
 SET XACT_ABORT ON;
 SET NOCOUNT ON;
@@ -44,6 +49,12 @@ DECLARE @Actions nvarchar(max) = N'['
 
 BEGIN TRAN;
 
+/* ---- A first version of this script made "Notice" a titled card; make it the untitled Plain section (a rerun on a database that has it) ---- */
+UPDATE dbo.PageSection SET PageTitle = N'', LayoutTemplate = 2, ModifiedAt = @Now
+WHERE FeaturePageId IN (@Fp, @Brand) AND PageTitle = N'Notice' AND IsDeleted = 0;
+UPDATE f SET f.FieldName = N'', f.ModifiedAt = @Now FROM dbo.PageField f JOIN dbo.PageSection s ON s.Id = f.PageSectionId
+WHERE s.FeaturePageId IN (@Fp, @Brand) AND s.PageTitle = N'' AND f.EntityFieldName = N'Notice' AND f.IsDeleted = 0 AND f.FieldName <> N'';
+
 /* ---- New sections (a section is found by page and title, so a second run adds nothing) ---- */
 DECLARE @new TABLE (PageId int, Title nvarchar(100), Entity nvarchar(100), Ord int, Layout int NULL, Flow nvarchar(max));
 INSERT @new VALUES
@@ -51,11 +62,11 @@ INSERT @new VALUES
    N'{"events":{"OnLoad":[{"action":"callApi","url":"' + @AdminUrl + N'","httpMethod":"GET","resultPath":"attention","bindAs":"list"}],"OnRowClick":[{"action":"navigate","route":"{{Row.route}}"}]},"list":{"refresh":false,"emptyText":"Nothing needs your attention"},"section":{"cssClass":"konnet-admin"}}'),
  (@Fp, N'Summary', N'PartnerTask', -100, 7,
    N'{"events":{"OnLoad":[{"action":"callApi","url":"' + @FpUrl + N'","httpMethod":"GET","bindAs":"object"}]},"section":{"cssClass":"konnet-admin konnet-stat-tiles"}}'),
- (@Fp, N'Notice', N'PartnerTask', -99, NULL,
+ (@Fp, N'', N'PartnerTask', -99, 2,
    N'{"events":{"OnLoad":[{"action":"callApi","url":"' + @FpUrl + N'","httpMethod":"GET","bindAs":"object"}]},"section":{"cssClass":"konnet-admin"}}'),
  (@Apt, N'Booking requests', N'Booking', -98, 8,
    N'{"events":{"OnLoad":[{"action":"callApi","url":"' + @AptUrl + N'","httpMethod":"GET","resultPath":"requests","bindAs":"list"}]},"rowActions":' + @Actions + N',"list":{"refresh":false,"emptyText":"No requests waiting for you"},"section":{"cssClass":"konnet-admin"}}'),
- (@Brand, N'Notice', N'Booking', -97, NULL,
+ (@Brand, N'', N'Booking', -97, 2,
    N'{"events":{"OnLoad":[{"action":"callApi","url":"' + @BrandUrl + N'","httpMethod":"GET","bindAs":"object"}]},"section":{"cssClass":"konnet-admin"}}');
 INSERT dbo.PageSection (FeaturePageId, PageTitle, EntityName, DisplayOrder, IsVisible, LayoutTemplate, WorkflowJson, IsPublic, IsActive, CreatedAt, IsDeleted)
 SELECT n.PageId, n.Title, n.Entity, n.Ord, 1, n.Layout, n.Flow, 0, 1, @Now, 0 FROM @new n
@@ -63,10 +74,10 @@ WHERE NOT EXISTS (SELECT 1 FROM dbo.PageSection x WHERE x.FeaturePageId = n.Page
 
 DECLARE @Attention int = (SELECT TOP 1 Id FROM dbo.PageSection WHERE FeaturePageId = @Admin AND PageTitle = N'Needs your attention' AND IsDeleted = 0 ORDER BY Id),
         @FpSummary int = (SELECT TOP 1 Id FROM dbo.PageSection WHERE FeaturePageId = @Fp AND PageTitle = N'Summary' AND IsDeleted = 0 ORDER BY Id),
-        @FpNotice int = (SELECT TOP 1 Id FROM dbo.PageSection WHERE FeaturePageId = @Fp AND PageTitle = N'Notice' AND IsDeleted = 0 ORDER BY Id),
+        @FpNotice int = (SELECT TOP 1 Id FROM dbo.PageSection WHERE FeaturePageId = @Fp AND PageTitle = N'' AND IsDeleted = 0 ORDER BY Id),
         @Requests int = (SELECT TOP 1 Id FROM dbo.PageSection WHERE FeaturePageId = @Apt AND PageTitle = N'Booking requests' AND IsDeleted = 0 ORDER BY Id),
         @AptBookings int = (SELECT TOP 1 Id FROM dbo.PageSection WHERE FeaturePageId = @Apt AND PageTitle = N'Upcoming bookings' AND IsDeleted = 0 ORDER BY Id),
-        @BrandNotice int = (SELECT TOP 1 Id FROM dbo.PageSection WHERE FeaturePageId = @Brand AND PageTitle = N'Notice' AND IsDeleted = 0 ORDER BY Id);
+        @BrandNotice int = (SELECT TOP 1 Id FROM dbo.PageSection WHERE FeaturePageId = @Brand AND PageTitle = N'' AND IsDeleted = 0 ORDER BY Id);
 IF @AptBookings IS NULL THROW 50004, 'Section "Upcoming bookings" of home/apartment-partner is missing; nothing changed', 1;
 
 /* ---- Fields of the new sections ---- */
@@ -86,7 +97,7 @@ WHERE NOT EXISTS (SELECT 1 FROM dbo.PageField x WHERE x.PageSectionId = @FpSumma
 
 -- Notices: one Label each, drawn only while the API sent text (Fields.Notice).
 INSERT dbo.PageField (PageSectionId, FieldName, FieldType, EntityFieldName, DisplayOrder, IsRequired, IsVisible, IsReadOnly, Row, Width, IsActive, IsDeleted, RenderConditionExpression, CreatedAt)
-SELECT s.Id, N'Notice', 2, N'Notice', 1, 0, 1, 1, 1, 12, 1, 0, N'Fields.Notice', @Now
+SELECT s.Id, N'', 2, N'Notice', 1, 0, 1, 1, 1, 12, 1, 0, N'Fields.Notice', @Now
 FROM (VALUES (@FpNotice), (@BrandNotice)) s(Id)
 WHERE s.Id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.PageField x WHERE x.PageSectionId = s.Id AND x.EntityFieldName = N'Notice' AND x.IsDeleted = 0);
 
@@ -100,10 +111,10 @@ WHERE f.PageSectionId = @AptBookings AND f.IsDeleted = 0
 /* ---- Order: summary first on every home. Negative orders sit above whatever the page already has. ---- */
 UPDATE s SET s.DisplayOrder = o.Ord, s.ModifiedAt = @Now
 FROM dbo.PageSection s
-JOIN (VALUES (@Admin, N'Partner counts', -100), (@Admin, N'Needs your attention', -99),
-             (@Fp, N'Summary', -100), (@Fp, N'Notice', -99), (@Fp, N'Today''s progress', -98),
+JOIN (VALUES (@Admin, N'Welcome', -101), (@Admin, N'Partners', -100), (@Admin, N'Needs your attention', -99),
+             (@Fp, N'Summary', -100), (@Fp, N'', -99), (@Fp, N'Today''s progress', -98),
              (@Apt, N'Summary', -100), (@Apt, N'Upcoming amount', -99), (@Apt, N'Booking requests', -98),
-             (@Brand, N'Summary', -100), (@Brand, N'Upcoming amount', -99), (@Brand, N'Notice', -98)) o(PageId, Title, Ord)
+             (@Brand, N'Summary', -100), (@Brand, N'Upcoming amount', -99), (@Brand, N'', -98)) o(PageId, Title, Ord)
   ON s.FeaturePageId = o.PageId AND s.PageTitle = o.Title
 WHERE s.IsDeleted = 0 AND s.DisplayOrder <> o.Ord;
 
@@ -124,9 +135,9 @@ WHERE s.FeaturePageId IN (@Admin, @Fp, @Apt, @Brand) AND s.IsDeleted = 0 ORDER B
    (harmless: the page has no other buttons); set it to 0 by hand if it was 0 before (look at the select you ran first).
 BEGIN TRAN;
 UPDATE f SET f.IsDeleted = 1, f.ModifiedAt = SYSDATETIMEOFFSET() FROM dbo.PageField f JOIN dbo.PageSection s ON s.Id = f.PageSectionId JOIN dbo.FeaturePage p ON p.Id = s.FeaturePageId
-WHERE s.IsDeleted = 0 AND ((p.Slug = 'admin/dashboard' AND s.PageTitle = 'Needs your attention') OR (p.Slug = 'home/field-partner' AND s.PageTitle IN ('Summary', 'Notice'))
-   OR (p.Slug = 'home/apartment-partner' AND s.PageTitle = 'Booking requests') OR (p.Slug = 'brand/dashboard' AND s.PageTitle = 'Notice'));
+WHERE s.IsDeleted = 0 AND ((p.Slug = 'admin/dashboard' AND s.PageTitle = 'Needs your attention') OR (p.Slug = 'home/field-partner' AND s.PageTitle IN ('Summary', ''))
+   OR (p.Slug = 'home/apartment-partner' AND s.PageTitle = 'Booking requests') OR (p.Slug = 'brand/dashboard' AND s.PageTitle = ''));
 UPDATE s SET s.IsDeleted = 1, s.ModifiedAt = SYSDATETIMEOFFSET() FROM dbo.PageSection s JOIN dbo.FeaturePage p ON p.Id = s.FeaturePageId
-WHERE s.IsDeleted = 0 AND ((p.Slug = 'admin/dashboard' AND s.PageTitle = 'Needs your attention') OR (p.Slug = 'home/field-partner' AND s.PageTitle IN ('Summary', 'Notice'))
-   OR (p.Slug = 'home/apartment-partner' AND s.PageTitle = 'Booking requests') OR (p.Slug = 'brand/dashboard' AND s.PageTitle = 'Notice'));
+WHERE s.IsDeleted = 0 AND ((p.Slug = 'admin/dashboard' AND s.PageTitle = 'Needs your attention') OR (p.Slug = 'home/field-partner' AND s.PageTitle IN ('Summary', ''))
+   OR (p.Slug = 'home/apartment-partner' AND s.PageTitle = 'Booking requests') OR (p.Slug = 'brand/dashboard' AND s.PageTitle = ''));
 COMMIT; */
