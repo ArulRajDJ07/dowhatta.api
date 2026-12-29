@@ -151,5 +151,17 @@ namespace DoWhatta.API.Product.Tests
             Assert.Contains(new[] { "up", "down", "flat" }, d => d == admin.FieldPartnerTrend!.Direction);
             Assert.NotNull(admin.PartnerActivity);   // only approved partners are listed
         }
+
+        [Fact]
+        public async Task Admin_home_lists_every_task_of_the_day_even_without_coordinates()
+        {
+            using var db = Db(1);
+            var home = new KonnetHomeService(new FieldPartnerRepository(db), new PartnerTaskRepository(db), new ApartmentsRepository(db),
+                new ApartmentAvailabilityRepository(db), new BookingRepository(db), new BrandRepository(db), new EventRepository(db));
+            var admin = await home.Admin(Now);
+            Assert.Equal(admin.TodayProgress.Total, admin.TodayTasks!.Count);
+            Assert.Contains(admin.TodayTasks, t => t.Title == "Flyers" && t.FieldPartnerName == "Ravi");
+            Assert.Empty(admin.LiveLocations);   // none of these tasks has coordinates, yet they are listed
+        }
     }
 }

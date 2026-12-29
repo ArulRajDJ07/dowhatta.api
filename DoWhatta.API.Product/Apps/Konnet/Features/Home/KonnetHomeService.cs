@@ -56,7 +56,10 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
     /// ApartmentPartnerCount counts distinct apartment contact numbers, as apartment partners have no table of their own.
     /// </summary>
     public sealed record AdminHome(DateTime Date, AdminCounts Counts, TaskProgress TodayProgress, List<PartnerLocation> LiveLocations,
-        PartnerTrend? FieldPartnerTrend = null, List<PartnerActivityRow>? PartnerActivity = null);
+        PartnerTrend? FieldPartnerTrend = null, List<PartnerActivityRow>? PartnerActivity = null, List<TodayTaskRow>? TodayTasks = null);
+
+    /// <summary>One of today's tasks for the Admin's "Today's tasks" panel. Unlike <see cref="PartnerLocation"/> it does not need coordinates.</summary>
+    public sealed record TodayTaskRow(int TaskId, int FieldPartnerId, string? FieldPartnerName, string Title, string Status);
 
     /// <summary>
     /// New field partners in the 7 days up to and including the day, against the 7 days before. Direction is "up", "down" or
@@ -225,7 +228,11 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
                 .Select(t => new PartnerLocation(t.Id, t.FieldPartnerId, names.GetValueOrDefault(t.FieldPartnerId), t.Title, t.Status, t.Latitude!.Value, t.Longitude!.Value))
                 .ToList();
 
-            return new AdminHome(day, counts, Progress(today), locations, Trend(partners, day), AdminPartnerOverview.Activity(partners, today));
+            // Every task of the day, with or without coordinates: the panel and the counts must agree.
+            var todayRows = today.OrderBy(t => t.StartTime ?? TimeSpan.MaxValue).ThenBy(t => t.Id)
+                .Select(t => new TodayTaskRow(t.Id, t.FieldPartnerId, names.GetValueOrDefault(t.FieldPartnerId), t.Title, t.Status)).ToList();
+
+            return new AdminHome(day, counts, Progress(today), locations, Trend(partners, day), AdminPartnerOverview.Activity(partners, today), todayRows);
         }
 
         private static PartnerTrend Trend(List<FieldPartner> partners, DateTime day)
