@@ -6,6 +6,7 @@
    section types, list rules (OnRowClick, rowActions with hideWhen) and render conditions that every product already has.
 
    1. Summary on top, on all four homes (a section keeps its place by DisplayOrder; the new ones use -100.. so they sit above the rest):
+        All four        the greeting ("Hi, name", "Welcome back, Admin"), when the home has one, stays first, above the summary
         Admin           Welcome, Partners (the visible tiles), then Needs your attention
         Field Partner   Summary (new tiles: tasks today, done today, apartments added), then Notice, then Today's progress
         Apartment       Summary, Upcoming amount, then Booking requests
@@ -111,12 +112,18 @@ WHERE f.PageSectionId = @AptBookings AND f.IsDeleted = 0
 /* ---- Order: summary first on every home. Negative orders sit above whatever the page already has. ---- */
 UPDATE s SET s.DisplayOrder = o.Ord, s.ModifiedAt = @Now
 FROM dbo.PageSection s
-JOIN (VALUES (@Admin, N'Welcome', -101), (@Admin, N'Partners', -100), (@Admin, N'Needs your attention', -99),
+JOIN (VALUES (@Admin, N'Partners', -100), (@Admin, N'Needs your attention', -99),
              (@Fp, N'Summary', -100), (@Fp, N'', -99), (@Fp, N'Today''s progress', -98),
              (@Apt, N'Summary', -100), (@Apt, N'Upcoming amount', -99), (@Apt, N'Booking requests', -98),
              (@Brand, N'Summary', -100), (@Brand, N'Upcoming amount', -99), (@Brand, N'', -98)) o(PageId, Title, Ord)
   ON s.FeaturePageId = o.PageId AND s.PageTitle = o.Title
 WHERE s.IsDeleted = 0 AND s.DisplayOrder <> o.Ord;
+
+/* ---- The greeting ("Hi, name" / "Welcome back, Admin", a Greeting-template section, drawn in place of the page title) stays the very first thing,
+        above the summary: any visible Greeting section (template 5, or one titled Welcome) of the four homes goes to -101. The Field Partner greeting
+        was at order 0 and ended up below Up next; Admin has "Welcome". The Apartment and Brand homes have no greeting today; if one is added it lands right. ---- */
+UPDATE dbo.PageSection SET DisplayOrder = -101, ModifiedAt = @Now
+WHERE FeaturePageId IN (@Admin, @Fp, @Apt, @Brand) AND IsDeleted = 0 AND IsVisible = 1 AND (LayoutTemplate = 5 OR PageTitle = N'Welcome') AND DisplayOrder <> -101;
 
 /* ---- Edit right: Confirm / Decline draw only for a role that can edit the page ---- */
 UPDATE dbo.ProductRoleAccess SET CanEdit = 1 WHERE ProductRoleId = @ApartmentRole AND FeaturePageId = @Apt AND CanEdit = 0;
@@ -131,7 +138,8 @@ FROM dbo.PageSection s JOIN dbo.FeaturePage p ON p.Id = s.FeaturePageId
 WHERE s.FeaturePageId IN (@Admin, @Fp, @Apt, @Brand) AND s.IsDeleted = 0 ORDER BY p.Slug, s.DisplayOrder, s.Id;
 
 /* Undo (run by hand, then publish). Removes the five new sections with their fields. The old order is not restored: sections that existed keep
-   their negative orders, which still lists them first (the Brand home and Admin tiles were already first). Note CanEdit on home/apartment-partner stays 1
+   their negative orders, which still lists them first (the Brand home and Admin tiles were already first). The greeting goes back to where it was: Field
+   Partner 0, Admin -2 (the second block below; run it too). Note CanEdit on home/apartment-partner stays 1
    (harmless: the page has no other buttons); set it to 0 by hand if it was 0 before (look at the select you ran first).
 BEGIN TRAN;
 UPDATE f SET f.IsDeleted = 1, f.ModifiedAt = SYSDATETIMEOFFSET() FROM dbo.PageField f JOIN dbo.PageSection s ON s.Id = f.PageSectionId JOIN dbo.FeaturePage p ON p.Id = s.FeaturePageId
@@ -140,4 +148,7 @@ WHERE s.IsDeleted = 0 AND ((p.Slug = 'admin/dashboard' AND s.PageTitle = 'Needs 
 UPDATE s SET s.IsDeleted = 1, s.ModifiedAt = SYSDATETIMEOFFSET() FROM dbo.PageSection s JOIN dbo.FeaturePage p ON p.Id = s.FeaturePageId
 WHERE s.IsDeleted = 0 AND ((p.Slug = 'admin/dashboard' AND s.PageTitle = 'Needs your attention') OR (p.Slug = 'home/field-partner' AND s.PageTitle IN ('Summary', ''))
    OR (p.Slug = 'home/apartment-partner' AND s.PageTitle = 'Booking requests') OR (p.Slug = 'brand/dashboard' AND s.PageTitle = ''));
+UPDATE s SET s.DisplayOrder = CASE p.Slug WHEN 'admin/dashboard' THEN -2 ELSE 0 END, s.ModifiedAt = SYSDATETIMEOFFSET()
+FROM dbo.PageSection s JOIN dbo.FeaturePage p ON p.Id = s.FeaturePageId
+WHERE p.Slug IN ('admin/dashboard', 'home/field-partner') AND s.IsDeleted = 0 AND s.IsVisible = 1 AND (s.LayoutTemplate = 5 OR s.PageTitle = 'Welcome') AND s.DisplayOrder = -101;
 COMMIT; */
