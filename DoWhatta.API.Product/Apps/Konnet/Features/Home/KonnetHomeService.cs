@@ -29,7 +29,8 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
     /// The "Up next" card, ready to draw: when ("Today · 10:30"), where, which apartment and who to contact there. A list of zero or one row, so the
     /// home can draw it with the same card list as everything else.
     /// </summary>
-    public sealed record NextTaskCard(int Id, string Title, string Status, string When, string? Place, string? ApartmentName, string? ContactPerson, string? ContactNumber);
+    public sealed record NextTaskCard(int Id, string Title, string Status, string When, string? Place, string? ApartmentName, string? ContactPerson, string? ContactNumber,
+        decimal? Latitude = null, decimal? Longitude = null);
 
     public sealed record HomeBooking(int Id, DateTime BookingDate, string TimeSlot, string Status, decimal Amount,
         int ApartmentId, string? ApartmentName, int BrandId, string? BrandName, int EventId, string? EventName,
@@ -189,7 +190,7 @@ namespace DoWhatta.API.Product.Apps.Konnet.Features.Home
             var dayText = date == day ? "Today" : date == day.AddDays(1) ? "Tomorrow" : date.ToString("ddd d MMM", System.Globalization.CultureInfo.InvariantCulture);
             var when = t.StartTime is { } start ? $"{dayText} · {start:hh\\:mm}" : dayText;
             return new NextTaskCard(t.Id, t.Title, t.Status, when,
-                string.IsNullOrWhiteSpace(t.Address) ? t.Location : t.Address, apartment?.ApartmentName, apartment?.ContactPerson, apartment?.ContactNumber);
+                string.IsNullOrWhiteSpace(t.Address) ? t.Location : t.Address, apartment?.ApartmentName, apartment?.ContactPerson, apartment?.ContactNumber, t.Latitude ?? apartment?.Latitude, t.Longitude ?? apartment?.Longitude);
         }
 
         public async Task<ApartmentPartnerHome> ApartmentPartner(KonnetCaller caller, DateTime date, CancellationToken ct = default)

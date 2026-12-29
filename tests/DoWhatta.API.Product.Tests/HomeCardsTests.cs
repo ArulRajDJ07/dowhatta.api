@@ -77,6 +77,7 @@ namespace DoWhatta.API.Product.Tests
             Assert.Equal("12 Road", card.Place);
             Assert.Equal("Heights", card.ApartmentName);
             Assert.Equal("9990000007", card.ContactNumber);
+            Assert.Null(card.Latitude);   // no coordinates on this task or apartment
         }
 
         [Fact]

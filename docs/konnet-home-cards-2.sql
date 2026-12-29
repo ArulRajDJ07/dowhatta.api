@@ -9,8 +9,9 @@
                   Free / Booked / Pending badge) from GET konnet/home/apartment-partner/calendar?days=14&date={{Today}}. Change 14 to 7 here, nothing else.
    Brand          "Next booking" (Cards): the soonest live booking with the Cancel button the Bookings list already uses.
    Admin          "Bookings this week" (confirmed, pending, confirmed value, next 7 days) and "No task today" (approved partners with nothing scheduled).
-   Not here: Navigate / Call buttons (a row action that opens a link is not in the web runtime yet), a day strip control (the days are drawn as cards).
-   Field types (PageFieldType): 2 Label, 41 Currency. Layout: 8 Cards. */
+   Navigate and Call on Up next are link row actions (https / tel only) and the calendar is the day strip (layout 11): both need dowhatta.web PR 116
+   (generic, in the runtime). Until it is deployed the buttons are not drawn and the strip falls back to a plain card.
+   Field types (PageFieldType): 2 Label, 41 Currency. Layout: 8 Cards, 11 Strip. */
 SET XACT_ABORT ON;
 SET NOCOUNT ON;
 SET QUOTED_IDENTIFIER ON;
@@ -31,7 +32,9 @@ DECLARE @AdminUrl nvarchar(100) = N'/api/product/konnet/home/admin', @FpUrl nvar
         @AptUrl nvarchar(100) = N'/api/product/konnet/home/apartment-partner', @BrandUrl nvarchar(100) = N'/api/product/konnet/home/brand-partner';
 DECLARE @DayStatus nvarchar(max) = N'[{"Text":"Booked","Value":"booked","Style":"success"},{"Text":"Pending","Value":"pending","Style":"warning"},{"Text":"Free","Value":"free","Style":"info"}]';
 DECLARE @BookingStatus nvarchar(max) = N'[{"Text":"Confirmed","Value":"Confirmed","Style":"success"},{"Text":"Pending","Value":"Pending","Style":"warning"},{"Text":"Cancelled","Value":"Cancelled","Style":"danger"}]';
-DECLARE @Start nvarchar(max) = N'[{"key":"start","label":"Start","style":"success","httpMethod":"PATCH","url":"/api/product/partnertask/{{Row.id}}/status","body":{"status":"In Progress"},"hideWhen":{"status":["In Progress","Check-in","Completed"]}}]';
+DECLARE @Start nvarchar(max) = N'[{"key":"start","label":"Start","style":"success","httpMethod":"PATCH","url":"/api/product/partnertask/{{Row.id}}/status","body":{"status":"In Progress"},"hideWhen":{"status":["In Progress","Check-in","Completed"]}},'
+  + N'{"key":"navigate","label":"Navigate","href":"https://www.google.com/maps/dir/?api=1&destination={{Row.latitude}},{{Row.longitude}}"},'
+  + N'{"key":"call","label":"Call","href":"tel:{{Row.contactNumber}}"}]';
 DECLARE @Cancel nvarchar(max) = N'[{"key":"cancel","label":"Cancel booking","style":"danger","httpMethod":"POST","url":"/api/product/booking/{{Row.id}}/cancel","confirm":"Cancel this booking?","hideWhen":{"canCancel":"false"}}]';
 
 BEGIN TRAN;
@@ -42,8 +45,8 @@ INSERT @new VALUES
    N'{"events":{"OnLoad":[{"action":"callApi","url":"' + @FpUrl + N'","httpMethod":"GET","resultPath":"nextUp","bindAs":"list"}],"OnRowClick":[{"action":"navigate","route":"tasks/{{Row.id}}"}]},"rowActions":' + @Start + N',"list":{"refresh":false,"emptyText":"No task coming up"},"section":{"cssClass":"konnet-admin"}}'),
  (@Apt, N'Earnings', N'Booking', -97, NULL,
    N'{"events":{"OnLoad":[{"action":"callApi","url":"' + @AptUrl + N'","httpMethod":"GET","resultPath":"earnings","bindAs":"object"}]},"section":{"cssClass":"konnet-admin"}}'),
- (@Apt, N'Next 14 days', N'Booking', -96, 8,
-   N'{"events":{"OnLoad":[{"action":"callApi","url":"' + @AptUrl + N'/calendar?days=14&date={{Today}}","httpMethod":"GET","bindAs":"list"}],"OnRowClick":[{"action":"navigate","route":"availability/bookings"}]},"list":{"refresh":false,"search":false,"emptyText":"No days to show"},"section":{"cssClass":"konnet-admin"}}'),
+ (@Apt, N'Next 14 days', N'Booking', -96, 11,
+   N'{"events":{"OnLoad":[{"action":"callApi","url":"' + @AptUrl + N'/calendar?days=14&date={{Today}}","httpMethod":"GET","bindAs":"list"}]},"list":{"refresh":false,"search":false,"emptyText":"No days to show"},"section":{"cssClass":"konnet-admin"}}'),
  (@Brand, N'Next booking', N'Booking', -97, 8,
    N'{"events":{"OnLoad":[{"action":"callApi","url":"' + @BrandUrl + N'","httpMethod":"GET","resultPath":"nextBooking","bindAs":"list"}]},"rowActions":' + @Cancel + N',"list":{"refresh":false,"emptyText":"No upcoming booking"},"section":{"cssClass":"konnet-admin"}}'),
  (@Admin, N'Bookings this week', N'Booking', -98, NULL,
@@ -65,15 +68,21 @@ INSERT @f VALUES
  (@Fp, N'Up next', N'contactNumber', N'Phone', 2, NULL, 6, 6), (@Fp, N'Up next', N'status', N'Status', 2, NULL, 7, 6),
  (@Apt, N'Earnings', N'ThisMonth', N'This month', 41, NULL, 1, 6), (@Apt, N'Earnings', N'LastMonth', N'Last month', 41, NULL, 2, 6), (@Apt, N'Earnings', N'Upcoming', N'Upcoming', 41, NULL, 3, 12),
  (@Apt, N'Next 14 days', N'day', N'Day', 2, NULL, 1, 12), (@Apt, N'Next 14 days', N'status', N'Status', 2, @DayStatus, 2, 6), (@Apt, N'Next 14 days', N'label', N'Bookings', 2, NULL, 3, 6),
- (@Brand, N'Next booking', N'eventName', N'Event', 2, NULL, 1, 12), (@Brand, N'Next booking', N'bookingDate', N'Date', 2, NULL, 2, 6), (@Brand, N'Next booking', N'timeSlot', N'Time', 2, NULL, 3, 6),
- (@Brand, N'Next booking', N'apartmentName', N'Apartment', 2, NULL, 4, 6), (@Brand, N'Next booking', N'amount', N'Amount', 41, NULL, 5, 6),
- (@Brand, N'Next booking', N'status', N'Status', 2, @BookingStatus, 6, 6), (@Brand, N'Next booking', N'cancelNote', N'Cancellation', 2, NULL, 7, 12),
  (@Admin, N'Bookings this week', N'Confirmed', N'Confirmed', 2, NULL, 1, 6), (@Admin, N'Bookings this week', N'Pending', N'Pending', 2, NULL, 2, 6), (@Admin, N'Bookings this week', N'Value', N'Confirmed value', 41, NULL, 3, 12),
  (@Admin, N'No task today', N'fullName', N'Partner', 2, NULL, 1, 6), (@Admin, N'No task today', N'city', N'City', 2, NULL, 2, 6);
 INSERT dbo.PageField (PageSectionId, FieldName, FieldType, EntityFieldName, OptionsJson, DisplayOrder, IsRequired, IsVisible, IsReadOnly, Row, Width, IsActive, IsDeleted, CreatedAt)
 SELECT s.Id, f.Label, f.Type, f.E, f.Opt, f.N, 0, 1, 1, f.N, f.Width, 1, 0, @Now
 FROM @f f JOIN @s s ON s.PageId = f.PageId AND s.Title = f.Title
 WHERE s.Id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.PageField x WHERE x.PageSectionId = s.Id AND x.EntityFieldName = f.E AND x.IsDeleted = 0);
+
+/* Brand "Next booking": the fields of "My bookings" (same API row shape), copied so dates, amounts and badges are drawn exactly as there ("31 Dec 2026", not the raw value). */
+DECLARE @BrandNext int = (SELECT Id FROM @s WHERE PageId = @Brand AND Title = N'Next booking'),
+        @BrandBookings int = (SELECT TOP 1 Id FROM dbo.PageSection WHERE FeaturePageId = @Brand AND PageTitle = N'My bookings' AND IsDeleted = 0 ORDER BY Id);
+IF @BrandBookings IS NULL THROW 50005, 'Section "My bookings" of brand/dashboard is missing; nothing changed', 1;
+INSERT dbo.PageField (PageSectionId, FieldName, FieldType, EntityFieldName, Value, Placeholder, Tooltip, OptionsJson, DisplayOrder, IsRequired, IsVisible, IsReadOnly, Row, Width, IsActive, IsDeleted, CreatedAt)
+SELECT @BrandNext, f.FieldName, f.FieldType, f.EntityFieldName, f.Value, f.Placeholder, f.Tooltip, f.OptionsJson, f.DisplayOrder, 0, f.IsVisible, 1, f.Row, f.Width, 1, 0, @Now
+FROM dbo.PageField f WHERE f.PageSectionId = @BrandBookings AND f.IsDeleted = 0
+  AND NOT EXISTS (SELECT 1 FROM dbo.PageField x WHERE x.PageSectionId = @BrandNext AND x.EntityFieldName = f.EntityFieldName AND x.IsDeleted = 0);
 
 /* The old Next Task section gives way to "Up next" (hidden, kept for the undo). */
 UPDATE dbo.PageSection SET IsVisible = 0, ModifiedAt = @Now WHERE FeaturePageId = @Fp AND PageTitle IN (N'Next Task', N'Next task') AND IsDeleted = 0 AND IsVisible = 1;
