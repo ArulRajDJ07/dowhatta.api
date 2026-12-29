@@ -1,7 +1,9 @@
 /* Konnet draft metadata (PlatformDB): "Add Field Partner" as a step-by-step form, like Add Apartment.
    Steps: 1 Personal (name, mobile, email), 2 Address (address, city, PIN code), 3 Vehicle (vehicle type), 4 Photo (profile photo).
    Needs: the dowhatta.web stepped form ({"form":{"steps":true}}, already on main, used by apartments/add) and docs/admin-partners/01
-   already run (it hides the fields and sections an Admin can't know and moves the photo to Personal); stops if that is not the case.
+   already run, at least its Add Field Partner half (the fields and sections an Admin can't know are hidden and the photo sits in Personal); stops if the
+   photo is not in Personal. The list half of admin-partners/01 is NOT needed and must not be run on a database whose field-partners list loads
+   konnet/partners (as dowhatta-plarform does): it would stop at its own "Partner list" check. Tested on a copy that matches the live draft.
    Data only: no schema change, nothing published, idempotent, one transaction. NOT APPLIED anywhere: applying needs Arul's yes.
    - Section "Personal" keeps its title (the admin-partners scripts find it by that title) and keeps name, mobile and email.
    - New section "Address" takes Current address, City and PIN code; new section "Photo" takes the profile photo.
