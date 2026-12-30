@@ -117,9 +117,10 @@ namespace DoWhatta.Platform.Core.Runtime.Services
                           ?? RoleFallbackLanding(snapshot, navItems, roleKeys)
                           ?? ResolveLanding(snapshot, navItems, platform);
             }
-            catch (SnapshotValidationException) when (access.Enforced && navItems.Count == 0)
+            catch (SnapshotValidationException) when (access.Enforced && !navItems.Any(i => !string.IsNullOrWhiteSpace(i.Route)))
             {
-                // The platform has menus, but none the user's roles may open, and there is no entry screen to show.
+                // The platform has menus, but none the user's roles may open (menu groups with no page of their own may
+                // remain, so "no menu with a route" is the test, not "no menu at all"), and there is no entry screen to show.
                 throw new RuntimeAccessDeniedException(
                     $"Your role ({(roleKeys.Count == 0 ? "none" : string.Join(", ", roleKeys))}) has no pages on {(string.IsNullOrWhiteSpace(platform) ? "this product" : platform)}.");
             }
