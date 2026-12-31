@@ -75,7 +75,7 @@ namespace DoWhatta.Platform.Core.Runtime.Services
 
             #region 6 Feature Activation
 
-            var access = RoleAccess.For(snapshot, roleKeys);
+            var access = RoleAccess.For(snapshot, roleKeys, _settings.ClosePagesWithoutRole);
 
             var enabledFeatures = snapshot.Features
                 .Where(f => f.IsEnabled)
@@ -91,7 +91,7 @@ namespace DoWhatta.Platform.Core.Runtime.Services
             #region 7 Role & Permission Resolution
 
             var permissions = ResolvePermissions(snapshot, roleKeys);
-            if (access.Enforced) AddDerivedPermissions(permissions, enabledFeatures);
+            if (access.Enforced && !_settings.ClosePagesWithoutRole) AddDerivedPermissions(permissions, enabledFeatures);
 
             #endregion
 
@@ -245,15 +245,17 @@ namespace DoWhatta.Platform.Core.Runtime.Services
         private sealed class RoleAccess
         {
             private readonly bool _enforced;
+            private readonly bool _closed;
 
             public bool Enforced => _enforced;
             private readonly HashSet<string> _userRoles;
             private readonly Dictionary<string, PageDto> _pages;
             private readonly Dictionary<string, FeatureDto> _features;
 
-            private RoleAccess(ApplicationContextSnapshotDto snapshot, IReadOnlyCollection<string> roleKeys)
+            private RoleAccess(ApplicationContextSnapshotDto snapshot, IReadOnlyCollection<string> roleKeys, bool closed)
             {
-                _enforced = snapshot.Roles.Count > 0;
+                _closed = closed;
+                _enforced = closed || snapshot.Roles.Count > 0;
                 _userRoles = new HashSet<string>(roleKeys, StringComparer.OrdinalIgnoreCase);
                 _features = snapshot.Features
                     .GroupBy(f => f.Key, StringComparer.OrdinalIgnoreCase)
@@ -263,10 +265,10 @@ namespace DoWhatta.Platform.Core.Runtime.Services
                     .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
             }
 
-            public static RoleAccess For(ApplicationContextSnapshotDto snapshot, IReadOnlyCollection<string> roleKeys) => new(snapshot, roleKeys);
+            public static RoleAccess For(ApplicationContextSnapshotDto snapshot, IReadOnlyCollection<string> roleKeys, bool closed = false) => new(snapshot, roleKeys, closed);
 
             private bool Allowed(List<string> allowedRoles) =>
-                !_enforced || allowedRoles.Count == 0 || allowedRoles.Any(_userRoles.Contains);
+                !_enforced || (allowedRoles.Count == 0 ? !_closed : allowedRoles.Any(_userRoles.Contains));
 
             public bool CanSeePage(PageDto page) => Allowed(page.AllowedRoles);
 
@@ -285,7 +287,7 @@ namespace DoWhatta.Platform.Core.Runtime.Services
             {
                 if (!_enforced) return true;
                 if (feature.AllowedRoles.Count > 0 && feature.AllowedRoles.Any(_userRoles.Contains)) return true;
-                return feature.Pages.Count == 0 ? feature.AllowedRoles.Count == 0 : feature.Pages.Any(CanSeePage);
+                return feature.Pages.Count == 0 ? feature.AllowedRoles.Count == 0 && !_closed : feature.Pages.Any(CanSeePage);
             }
 
             /// <summary>A menu linked to a page follows that page; one linked only to a feature follows the feature.</summary>
@@ -294,7 +296,7 @@ namespace DoWhatta.Platform.Core.Runtime.Services
                 if (!_enforced) return true;
                 if (!string.IsNullOrWhiteSpace(item.PageKey) && _pages.TryGetValue(item.PageKey, out var page)) return CanSeePage(page);
                 if (!string.IsNullOrWhiteSpace(item.FeatureKey) && _features.TryGetValue(item.FeatureKey, out var feature)) return CanSeeFeature(feature);
-                return true;
+                return !_closed;
             }
         }
 

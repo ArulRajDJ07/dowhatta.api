@@ -59,7 +59,7 @@ namespace DoWhatta.API.Product.Guard
             var rules = RulesBySnapshot.GetOrAdd(snapshot.SnapshotId, _ => EndpointRules.BuildReads(snapshot));
             var matches = EndpointRules.Match(rules, "GET", path.Value ?? string.Empty).ToList();
             var allowed = matches.Count > 0
-                ? matches.Any(m => WriteGuardFilter.CanDo(snapshot, user, m))
+                ? matches.Any(m => WriteGuardFilter.CanDo(snapshot, user, m, config.GetValue<bool>("Runtime:ClosePagesWithoutRole")))
                 : KonnetCaller.From(user).IsAdmin;
             if (allowed) { await next(); return; }
 

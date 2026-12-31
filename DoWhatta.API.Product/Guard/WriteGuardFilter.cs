@@ -92,7 +92,7 @@ namespace DoWhatta.API.Product.Guard
             }
 
             // Role: the caller may do it when any page that declares this write allows their roles.
-            var allowed = matches.Where(m => CanDo(snapshot!, user, m)).ToList();
+            var allowed = matches.Where(m => CanDo(snapshot!, user, m, config.GetValue<bool>("Runtime:ClosePagesWithoutRole"))).ToList();
             if (allowed.Count == 0)
             {
                 ctx.Result = Problem(403, "You don't have access to do that.", "Your role cannot make this change.");
@@ -177,11 +177,11 @@ namespace DoWhatta.API.Product.Guard
         }
 
         /// <summary>Saves need edit on the page, row actions view. A page with no role attached is open to every signed-in user.</summary>
-        internal static bool CanDo(ApplicationContextSnapshotDto snapshot, ClaimsPrincipal user, EndpointRule rule)
+        internal static bool CanDo(ApplicationContextSnapshotDto snapshot, ClaimsPrincipal user, EndpointRule rule, bool closePagesWithoutRole = false)
         {
             var page = snapshot.Features.SelectMany(f => f.Pages).FirstOrDefault(p => string.Equals(p.Key, rule.PageKey, StringComparison.OrdinalIgnoreCase));
             if (page is null) return false;
-            if (snapshot.Roles.Count == 0 || page.AllowedRoles.Count == 0) return true;
+            if (!closePagesWithoutRole && (snapshot.Roles.Count == 0 || page.AllowedRoles.Count == 0)) return true;
 
             var held = user.FindAll(ClaimTypes.Role).Concat(user.FindAll("role")).Concat(user.FindAll("roles"))
                 .Select(c => c.Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
