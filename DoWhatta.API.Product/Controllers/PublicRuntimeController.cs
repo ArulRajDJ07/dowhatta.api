@@ -14,7 +14,7 @@ namespace DoWhatta.API.Runtime
     [Route("api/product/runtime/public")]
     [ApiController]
     [AllowAnonymous]
-    public sealed class PublicRuntimeController(IApplicationContextSnapshotStore snapshots) : ControllerBase
+    public sealed class PublicRuntimeController(IApplicationContextSnapshotStore snapshots, Microsoft.Extensions.Options.IOptions<DoWhatta.Platform.Core.Runtime.Settings.RuntimeSettings> runtime) : ControllerBase
     {
         /// <param name="platform">Optional: "Portal" or "Mobile" keeps only that platform's menus.</param>
         [HttpGet("snapshot")]
@@ -23,14 +23,15 @@ namespace DoWhatta.API.Runtime
         {
             var snapshot = await snapshots.GetActiveSnapshot(organizationId, productId, ct);
             if (snapshot is null) return NotFound();
-            return Ok(OpenPagesOnly(snapshot, platform));
+            return Ok(OpenPagesOnly(snapshot, platform, runtime.Value.ClosePagesWithoutRole));
         }
 
         /// <summary>A copy of the snapshot that keeps only what anyone may see. The cached snapshot is not changed.</summary>
-        internal static ApplicationContextSnapshotDto OpenPagesOnly(ApplicationContextSnapshotDto s, string? platform)
+        internal static ApplicationContextSnapshotDto OpenPagesOnly(ApplicationContextSnapshotDto s, string? platform, bool closePagesWithoutRole = false)
         {
             // Without roles the product filters nothing by role, so nothing counts as public: show no pages.
-            bool Open(PageDto p) => s.Roles.Count > 0 && p.AllowedRoles.Count == 0;
+            // A product that closes pages without a role has no public pages: people sign in first.
+            bool Open(PageDto p) => !closePagesWithoutRole && s.Roles.Count > 0 && p.AllowedRoles.Count == 0;
 
             var features = s.Features
                 .Where(f => f.IsEnabled)
