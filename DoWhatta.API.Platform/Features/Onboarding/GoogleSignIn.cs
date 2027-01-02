@@ -19,7 +19,20 @@ namespace DoWhatta.API.Features.Onboarding
         public string ClientId { get; set; } = string.Empty;
         /// <summary>Discovery document that lists Google's signing keys. Overridable for tests.</summary>
         public string MetadataAddress { get; set; } = "https://accounts.google.com/.well-known/openid-configuration";
+        /// <summary>
+        /// Google emails linked to existing accounts by id, for people whose user name is not their email (Konnet users sign in with a
+        /// mobile number, and their user name is that number). Set in app settings, e.g. GoogleSignIn__Links__0__Email and
+        /// GoogleSignIn__Links__0__UserId. No database change; an account still needs to exist and be active.
+        /// </summary>
+        public List<GoogleLink> Links { get; set; } = new();
         public bool IsOn => Enabled && !string.IsNullOrWhiteSpace(ClientId);
+    }
+
+    public sealed class GoogleLink
+    {
+        public string Email { get; set; } = string.Empty;
+        /// <summary>UserDetail.Id of the account this Google email signs in to.</summary>
+        public int UserId { get; set; }
     }
 
     public sealed record GoogleConfigResponse(bool Enabled, string? ClientId);
@@ -105,7 +118,11 @@ namespace DoWhatta.API.Features.Onboarding
             if (!options.Value.IsOn) throw new KeyNotFoundException("Google sign-in is not turned on.");
             var email = await validator.ValidateAsync(request.IdToken, ct)
                         ?? throw new UnauthorizedAccessException("Google could not confirm this sign-in. Try again.");
+            // A user whose user name is the email, or an email an administrator linked to an account in settings.
             var user = await users.FindByLogin(email, null);
+            if (user is null && options.Value.Links.FirstOrDefault(l =>
+                    l.UserId > 0 && string.Equals(l.Email?.Trim(), email, StringComparison.OrdinalIgnoreCase)) is { } link)
+                user = await users.FindByIdAsync(link.UserId, ct);
             if (user is null)
             {
                 logger.LogInformation("Google sign-in for an email with no account.");
