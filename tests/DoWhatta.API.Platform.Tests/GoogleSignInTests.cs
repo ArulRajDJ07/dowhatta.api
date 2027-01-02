@@ -30,12 +30,14 @@ namespace DoWhatta.API.Platform.Tests
             public Task<string?> ValidateAsync(string idToken, CancellationToken ct = default) => Task.FromResult(email);
         }
 
-        private static GoogleSignInService Make(string? verifiedEmail, UserDetail? user, bool on = true, Action? issued = null)
+        private static GoogleSignInService Make(string? verifiedEmail, UserDetail? user, bool on = true, Action? issued = null, List<GoogleLink>? links = null)
         {
-            var users = Fake<IUserRepository>.Make((n, a) => n == "FindByLogin" && user != null && (string?)a![0] == user.UserName ? user : null);
+            var users = Fake<IUserRepository>.Make((n, a) =>
+                n == "FindByLogin" && user != null && (string?)a![0] == user.UserName ? user
+                : n == "FindByIdAsync" && user != null && Convert.ToInt32(a![0]) == user.Id ? user : null);
             var roles = Fake<IProductRoleRepository>.Make((n, _) => n == "FindByIdAsync" ? new ProductRole { RoleKey = "Admin" } : null);
             var tokens = Fake<IUserTokenIssuer>.Make((_, _) => { issued?.Invoke(); return new TokenResponse { Token = "t", RefreshToken = "r" }; });
-            var opts = Options.Create(new GoogleSignInSettings { Enabled = on, ClientId = "abc.apps.googleusercontent.com" });
+            var opts = Options.Create(new GoogleSignInSettings { Enabled = on, ClientId = "abc.apps.googleusercontent.com", Links = links ?? new() });
             return new GoogleSignInService(new Validator(verifiedEmail), users, roles, tokens, opts, NullLogger<GoogleSignInService>.Instance);
         }
 
@@ -48,6 +50,15 @@ namespace DoWhatta.API.Platform.Tests
             var r = await Make("a@b.com", user).SignIn(Req);
             Assert.Equal("t", r.Token);
             Assert.Equal("Admin", r.RoleKey);
+        }
+
+        [Fact]
+        public async Task Mobile_user_can_be_linked_to_a_google_email_in_settings()
+        {
+            var user = new UserDetail { Id = 7, UserName = "9876543210", IsActive = true, RoleId = 5 };
+            var links = new List<GoogleLink> { new() { Email = "Admin@B.com", UserId = 7 } };
+            Assert.Equal("t", (await Make("admin@b.com", user, links: links).SignIn(Req)).Token);
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Make("other@b.com", user, links: links).SignIn(Req));
         }
 
         [Fact]
