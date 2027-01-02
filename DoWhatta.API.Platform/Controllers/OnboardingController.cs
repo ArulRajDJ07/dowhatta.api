@@ -8,7 +8,7 @@ namespace DoWhatta.API.Controllers
     [Route("api/platform/onboarding")]
     [ApiController]
     [AllowAnonymous]
-    public class OnboardingController(IOnboardingService service) : ControllerBase
+    public class OnboardingController(IOnboardingService service, IGoogleSignInService google) : ControllerBase
     {
         /// <summary>Sends a code to the number. 429 with Retry-After when asked too often.</summary>
         [HttpPost("otp/send")]
@@ -32,5 +32,17 @@ namespace DoWhatta.API.Controllers
         [HttpPost("otp/verify")]
         public Task<VerifyOtpResponse> VerifyOtp([FromBody] VerifyOtpRequest request, CancellationToken ct) =>
             service.VerifyOtp(request, ct);
+
+        /// <summary>Whether Google sign-in is on, and the public client id the browser button needs.</summary>
+        [HttpGet("google/config")]
+        public GoogleConfigResponse GoogleConfig() => google.Config();
+
+        /// <summary>
+        /// Signs in with a Google ID token. Only an existing, active account whose user name is the verified Google email gets a token;
+        /// no account is created. 401 otherwise, 404 while Google sign-in is off.
+        /// </summary>
+        [HttpPost("google")]
+        public Task<GoogleSignInResponse> GoogleSignIn([FromBody] GoogleSignInRequest request, CancellationToken ct) =>
+            google.SignIn(request, ct);
     }
 }

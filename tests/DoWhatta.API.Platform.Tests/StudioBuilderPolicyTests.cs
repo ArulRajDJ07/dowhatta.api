@@ -23,7 +23,7 @@ namespace DoWhatta.API.Platform.Tests
         private static readonly string[] OpenActions =
         {
             "UserController.AcquireToken", "UserController.RefreshToken", "UserController.RevokeToken",
-            "OnboardingController.SendOtp", "OnboardingController.VerifyOtp", "LicenseManagementController.ValidateLicense",
+            "OnboardingController.SendOtp", "OnboardingController.VerifyOtp", "OnboardingController.GoogleConfig", "OnboardingController.GoogleSignIn", "LicenseManagementController.ValidateLicense",
         };
 
         private static ClaimsPrincipal Person(params string[] roles) =>
