@@ -77,6 +77,8 @@ namespace DoWhatta.API
             // Mobile OTP onboarding. Codes live in IDistributedCache: in-memory here; register Redis to share them across instances.
             builder.Services.Configure<DoWhatta.API.Features.Onboarding.OnboardingSettings>(
                 builder.Configuration.GetSection(DoWhatta.API.Features.Onboarding.OnboardingSettings.SectionName));
+            builder.Services.Configure<DoWhatta.API.Features.Onboarding.GoogleSignInSettings>(
+                builder.Configuration.GetSection(DoWhatta.API.Features.Onboarding.GoogleSignInSettings.SectionName));
             builder.Services.AddDistributedMemoryCache();
             builder.Services.AddSingleton(TimeProvider.System);
             // SMS through Twilio when Twilio:AccountSid, Twilio:AuthToken (Key Vault "Twilio--AuthToken") and a sender are set;
